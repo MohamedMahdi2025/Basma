@@ -2587,7 +2587,7 @@ html body.v2-on.v2-on.v2-on.v2-on .v2-top .v2-ib{width:40px!important;height:40p
 html body.v2-on.v2-on.v2-on.v2-on .v2-top .v2-ib:hover{background:var(--well,#F1F3EF)!important;color:var(--ink,#16201A)!important}
 html body.v2-on.v2-on.v2-on.v2-on .v2-top .v2-ib i{font-size:20px!important}
 html body.v2-on.v2-on.v2-on.v2-on .v2-top .v2-lang{width:auto!important;min-width:40px!important;padding:0 12px!important;font:600 13px/1 inherit!important;white-space:nowrap!important;border:1px solid var(--line,#E5E7E3)!important;border-radius:999px!important;height:36px!important}
-html body.v2-on.v2-on.v2-on.v2-on .v2-top .tk-n{position:absolute!important;top:2px!important;inset-inline-end:0!important;min-width:20px!important;height:20px!important;padding:0 5px!important;border-radius:999px!important;font:700 11px/16px inherit!important;text-align:center;border:2px solid var(--card,#fff)!important;box-sizing:border-box!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-top .tk-n{position:absolute!important;top:2px!important;inset-inline-end:0!important;min-width:20px!important;height:20px!important;padding:0 4px!important;border-radius:999px!important;font:700 11px/16px inherit!important;text-align:center;border:2px solid var(--card,#fff)!important;box-sizing:border-box!important}
 html body.v2-on.v2-on.v2-on.v2-on .v2-top .tk-n.hidden{display:none!important}
 @media (min-width:901px){html body.v2-on.v2-on.v2-on.v2-on .v2-top :is(.v2-hamb,.fb-brand){display:none!important}}
 html body.v2-on.v2-on.v2-on.v2-on .v2-top .v2-chip{height:36px!important;padding:0 12px!important;border-radius:999px!important;font:600 13px/1 inherit!important;display:inline-flex!important;align-items:center!important;gap:8px!important;white-space:nowrap!important;max-width:240px;overflow:hidden;text-overflow:ellipsis;margin-inline-end:8px!important}
@@ -2605,6 +2605,11 @@ html body.v2-on.v2-on.v2-on.v2-on .pg-head .v2-views > button{height:48px!import
 html body.v2-on.v2-on.v2-on.v2-on .pg-head .v2-views > button:hover{color:var(--ink,#16201A)!important}
 html body.v2-on.v2-on.v2-on.v2-on .pg-head .v2-views > button:is([aria-selected=true],[aria-current],.on,.active){color:var(--q-brand-ink,var(--brand))!important;border-bottom-color:var(--brand)!important;font-weight:700!important}
 html body.v2-on.v2-on.v2-on.v2-on .pg-head .v2-views > button i{font-size:18px!important}
+/* tables and chips on the 4 px grid (the audit found 13 / 9 / 3 px paddings on 108 pages) */
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table :is(td,th){padding-top:12px!important;padding-bottom:12px!important;vertical-align:middle}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main :is(.vs-tbl,.vs-wrap table,.tb-dense,.compact) :is(td,th){padding-top:8px!important;padding-bottom:8px!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table th{font-size:12px;font-weight:600;color:var(--ink-2,#4A4F48)}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main .chip{padding-top:4px!important;padding-bottom:4px!important;line-height:16px}
 @media (max-width:900px){
   html body.v2-on.v2-on.v2-on.v2-on .v2-top{height:56px!important;min-height:calc(56px + env(safe-area-inset-top))!important;padding:env(safe-area-inset-top) 16px 0!important}
   html body.v2-on.v2-on.v2-on.v2-on .pg-head{margin:-16px -16px 16px!important;padding:16px 16px 0!important}
