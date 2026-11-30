@@ -2654,6 +2654,9 @@ html body.v2-on.v2-on.v2-on.v2-on .pt-reg .net{background:color-mix(in srgb,var(
 html body.v2-on.v2-on.v2-on.v2-on .ps-net-main{background:linear-gradient(135deg,var(--brand-deep),var(--brand))!important;color:#fff!important}
 html body.v2-on.v2-on.v2-on.v2-on .vs-story{border-inline-start:4px solid var(--brand)!important}
 html body.v2-on.v2-on.v2-on.v2-on :is(a:not(.btn):not([class*="v2-"])):is(:hover){color:var(--brand)}
+/* text inside those dark key tiles stays light: older layers (ds8, the home tiles) set dark ink with a stronger selector (2026-11-30: black on dark green on Today) */
+html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tiles,.kpis,.stats,.hm-kpis) > :first-child:first-child *{color:inherit!important}
+html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tiles,.kpis,.stats,.hm-kpis) > :first-child:first-child :is(.lb,.db-lb,small,em,.d){opacity:.82}
 html body.v2-on.v2-on.v2-on.v2-on :focus-visible{outline-color:var(--brand)!important}
 /* form controls the browser draws (checkboxes, radios, sliders, progress): the company colour too (2026-11-25) */
 html body.v2-on, html body.v2-on .gate, .gate{accent-color:var(--brand)}
