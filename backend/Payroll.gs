@@ -53,7 +53,7 @@ function payrollCtx_(month, gid) {
     lines_(sl).forEach(function (l) { if (l.code === 'advance' && l.ref) advDone[l.ref] = (advDone[l.ref] || 0) + l.amount; });
   });
   return { month: month, first: first, last: last, s: s, now: new Date(), today: today_(), comps: readAll_(SHEETS.COMP), reqs: readAll_(SHEETS.REQ),
-    adjs: readAll_(SHEETS.ADJ).filter(function (a) { return a.month === month && a.status !== 'deleted'; }), off: offIndex_(from0, last), win: win, group: grp, lastAtt: lastAttTo_(),
+    adjs: readAll_(SHEETS.ADJ).filter(function (a) { return a.month === month && a.status !== 'deleted' && !a.clearanceRef; }), lcCov: lcCovered_(), off: offIndex_(from0, last), win: win, group: grp, lastAtt: lastAttTo_(),
     byEmpDay: byEmpDay, priv: priv, advDone: advDone };
 }
 function lines_(sl) { try { return JSON.parse(sl.linesJson || '[]') || []; } catch (e) { return []; } }
@@ -62,6 +62,8 @@ function lines_(sl) { try { return JSON.parse(sl.linesJson || '[]') || []; } cat
 function calcSlip_(emp, x) {
   var hire = String(emp.hireDate || '').slice(0, 10) || joinedDate_(emp), lwd = String(emp.lastWorkingDay || '').slice(0, 10);
   var from = maxDate_(x.first, hire), to = lwd ? minDate_(x.last, lwd) : x.last;
+  // a leave clearance paid every day from its month's start to the leave's end: this month starts after that (2026-11-25)
+  var lcPaid = false; ((x.lcCov || {})[emp.id] || []).forEach(function (c) { if (c.from <= x.last && c.to >= from) { from = maxDate_(from, addDays_(c.to, 1)); lcPaid = true; } });
   if (from > to) return null;
   var out = { lines: [], warnings: [], info: {} }, add = function (l) { l.amount = r2_(l.amount); if (l.amount) out.lines.push(l); };
   var comp = compOn_(emp.id, to, x.comps);
@@ -103,6 +105,7 @@ function calcSlip_(emp, x) {
   // a leaver up to the last day; never a day already counted on an earlier locked payslip (a new cut-off, or a move between groups)
   var aw = x.win || { from: x.first, to: x.last }, attFrom = maxDate_(maxDate_(aw.from, hire), joinedDate_(emp)), attTo = lwd && lwd <= x.last ? lwd : minDate_(aw.to, to);
   if (x.lastAtt && x.lastAtt[emp.id] && x.lastAtt[emp.id] >= attFrom) attFrom = addDays_(x.lastAtt[emp.id], 1);
+  if (lcPaid) attFrom = maxDate_(attFrom, from); // days the leave clearance paid are not counted again
   out.info.attFrom = attFrom; out.info.attTo = attTo;
   var absent = 0, lateMin = 0, otMin = 0;
   for (var day = attFrom, j = 0; day <= attTo && j < 40; day = addDays_(day, 1), j++) {
@@ -252,7 +255,15 @@ function api_payrollCreate(req, me) {
   if (!payGroupAccess_(me, gid, groups)) fail_('forbidden');
   return withLock_(function () {
     if (readAll_(SHEETS.RUN).some(function (r) { return r.month === month && r.status !== 'cancelled' && !isDemoRun_(r) && String(r.payGroupId || '') === gid; })) fail_('run_exists'); // a demo run never blocks
-    var copied = req.fromPrev ? copyPrevAdjs_(month, gid, me) : null;
+    // start from one of the last 3 months (owner 2026-11-25): fromMonth names it and needs a locked run of this pay group;
+    // fromPrev alone keeps meaning the month before
+    var from = '';
+    if (req.fromMonth) {
+      from = String(req.fromMonth);
+      if (!/^\d{4}-\d{2}$/.test(from) || from >= month || from < addMonths_(month, -3)) fail_('bad_value');
+      if (!readAll_(SHEETS.RUN).some(function (r) { return r.month === from && r.status === 'locked' && !isDemoRun_(r) && String(r.payGroupId || '') === gid; })) fail_('bad_value');
+    } else if (req.fromPrev) from = addMonths_(month, -1);
+    var copied = from ? copyPrevAdjs_(month, gid, me, from) : null;
     var now = new Date().toISOString(), x = payrollCtx_(month, gid);
     var run = { id: newId_('P'), ref: nextRef_('payroll', refsOf_(SHEETS.RUN)), month: month, status: 'draft', preparedBy: me.id, preparedAt: now,
       approvedBy: '', approvedAt: '', totalsJson: '', note: str_(req.note, 300), emailedAt: '', createdAt: now, updatedAt: now, scope: '', payGroupId: gid };
@@ -303,6 +314,13 @@ function api_payrollApprove(req, me) {
     var run = findBy_(SHEETS.RUN, 'id', req.id); if (run && !runAccess_(me, run)) fail_('forbidden'); // a closed pay group: its own payroll staff only
     if (!run || run.status !== 'draft') fail_('not_found');
     if (run.preparedBy === me.id) fail_('second_approver_required');
+    // the preparation wizard (2026-11-24): steps 1-8 confirmed and unchanged since, and nobody who confirmed one approves
+    var prepSupport = {};
+    if (prepRequired_(run)) {
+      if (prepConfirmers_(run)[me.id]) fail_('second_approver_required');
+      var pb = prepBuild_(run, me); if (!pb.complete) fail_('prep_incomplete');
+      prepSupport = pb.support || {};
+    }
     if (reconBlocks_(run.month)) fail_('recon_open'); // an open GOSI / Qiwa wage mismatch for this month
     var now = new Date().toISOString();
     var slips = readAll_(SHEETS.SLIP).filter(function (s) { return s.runId === run.id && s.status === 'draft'; });
@@ -317,7 +335,7 @@ function api_payrollApprove(req, me) {
     slips.forEach(function (s) {
       lines_(s).forEach(function (l) {
         if (l.kind !== 'earning' || !PAY_SUPPORT_CODES[l.code] || !(Number(l.amount) > 0)) return;
-        var a = l.ref && adjRef[l.ref], doc = (a && str_(a.docRef, 200)) || str_(given[s.id + ':' + l.code + (l.ref ? ':' + l.ref : '')], 200) || str_(given[s.id + ':' + l.code], 200);
+        var a = l.ref && adjRef[l.ref], lk = s.id + ':' + l.code + (l.ref ? ':' + l.ref : ''), doc = (a && str_(a.docRef, 200)) || str_(given[lk], 200) || str_(given[s.id + ':' + l.code], 200) || str_(prepSupport[lk], 200);
         if (!doc) fail_('support_missing');
         (supp[s.id] = supp[s.id] || {})[l.code + (l.ref ? ':' + l.ref : '')] = { doc: doc, by: me.id, at: now };
       });
@@ -372,8 +390,8 @@ function prevMonthOf_(run, me) {
 /** Start a month from the last one: last month's additions and deductions (adjustments, or the lines of an imported run) become
  *  this month's adjustments, marked as copies; fixed pay, leave, attendance and GOSI are worked out fresh. A copied addition
  *  keeps no document: the approver attaches this month's before approval. Never anyone's own pay. */
-function copyPrevAdjs_(month, gid, me) {
-  var pm = addMonths_(month, -1), people = {}, out = [], now = new Date().toISOString(), seen = {}, skippedOwn = 0;
+function copyPrevAdjs_(month, gid, me, fromMonth) {
+  var pm = fromMonth || addMonths_(month, -1), people = {}, out = [], now = new Date().toISOString(), seen = {}, skippedOwn = 0;
   payrollEmps_(month, '', gid).forEach(function (e) { people[e.id] = 1; });
   var have = {}; readAll_(SHEETS.ADJ).forEach(function (a) { if (a.month === month && a.status !== 'deleted') have[a.empId + '|' + a.code + '|' + Number(a.amount)] = 1; });
   var take = function (empId, code, amount, reason, from) {
@@ -425,7 +443,8 @@ function api_payrollGet(req, me) {
   audit_(me.id, 'salary_view', run.id, { payroll: run.ref });
   var o = publicRun_(run);
   o.preparedByName = emps[run.preparedBy] ? emps[run.preparedBy].name : ''; o.approvedByName = emps[run.approvedBy] ? emps[run.approvedBy].name : '';
-  return { ok: true, run: o, slips: slips, adjustments: adjs, prev: prevMonthOf_(run, me), reviewKeys: payrollReviewKeys_(slips), canApprove: canApprovePayroll_(me) && run.preparedBy !== me.id && run.status === 'draft' };
+  return { ok: true, run: o, slips: slips, adjustments: adjs, prev: prevMonthOf_(run, me), reviewKeys: payrollReviewKeys_(slips), canApprove: canApprovePayroll_(me) && run.preparedBy !== me.id && run.status === 'draft' && !prepConfirmers_(run)[me.id],
+    prep: run.status === 'draft' && prepRequired_(run) ? (function () { var pb = prepBuild_(run, me); return { complete: pb.complete, open: pb.open, done: pb.steps.filter(function (x) { return x.state === 'done'; }).length, support: pb.support }; })() : null };
 }
 
 // ---------------- adjustments (one month, one line each) ----------------
@@ -660,7 +679,7 @@ function graphSend_(c, token, to, subject, html, files) {
       attachments: (files || []).map(function (f) { return { '@odata.type': '#microsoft.graph.fileAttachment', name: f.name, contentType: f.type, contentBytes: Utilities.base64Encode(f.bytes) }; }) }, saveToSentItems: true }) });
   if (r.getResponseCode() >= 300) fail_('email_send_failed');
 }
-var PAY_LABELS_AR = { arrears: 'فروقات بأثر رجعي', basic: 'الراتب الأساسي', housing: 'بدل السكن', transport: 'بدل النقل', allowance: 'بدل', overtime: 'عمل إضافي', bonus: 'مكافأة', commission: 'عمولة',
+var PAY_LABELS_AR = { leave_pay: 'راتب الإجازة مقدما', arrears: 'فروقات بأثر رجعي', basic: 'الراتب الأساسي', housing: 'بدل السكن', transport: 'بدل النقل', allowance: 'بدل', overtime: 'عمل إضافي', bonus: 'مكافأة', commission: 'عمولة',
   other_earning: 'استحقاق آخر', reimbursement: 'تعويض مصروفات', unpaid_leave: 'إجازة بدون راتب', sick_75: 'إجازة مرضية بثلاثة أرباع الأجر', sick_unpaid: 'إجازة مرضية بدون أجر', absence: 'غياب',
   late: 'دقائق التأخير', gosi: 'التأمينات الاجتماعية (حصة الموظف)', advance: 'قسط سلفة', fine: 'جزاء', other_deduction: 'خصم آخر' };
 function payslipEmailHtml_(sl) {
@@ -1215,7 +1234,10 @@ function api_payrollVariance(req, me) {
   var run = findBy_(SHEETS.RUN, 'id', req.id); if (!run) fail_('not_found'); if (!runAccess_(me, run)) fail_('forbidden');
   var pct = Math.max(1, Math.min(100, Number(req.pct) || VAR_PCT_)), minAmt = Math.max(0, Number(req.min) || VAR_MIN_);
   var m0 = run.month, m1 = addMonths_(m0, -1), m2 = addMonths_(m0, -2);
-  var runs = readAll_(SHEETS.RUN).filter(function (r) { return r.status !== 'cancelled' && !isDemoRun_(r); });
+  // the same pay group only, and only runs this viewer may open (2026-11-25: other groups showed as false leavers, and a
+  // closed group's names reached payroll users outside it)
+  var groupsV = payGroups_(), gidV = String(run.payGroupId || '');
+  var runs = readAll_(SHEETS.RUN).filter(function (r) { return r.status !== 'cancelled' && !isDemoRun_(r) && String(r.payGroupId || '') === gidV && runAccess_(me, r, groupsV); });
   var pick = function (month) { var rs = runs.filter(function (r) { return r.month === month; }); var locked = rs.filter(function (r) { return r.status === 'locked'; }); return (locked.length ? locked : rs).map(function (r) { return r.id; }); };
   var ids = { m0: [run.id], m1: pick(m1), m2: pick(m2) };
   var slips = readAll_(SHEETS.SLIP).filter(function (x) { return x.status !== 'void'; });
@@ -1390,18 +1412,22 @@ function api_varianceCities(req, me) {
  * viewer may open (per pay group a month's locked runs when there are any, else its drafts), each person's totals and lines per
  * month, and which months are net-only (imported from the disbursement report as one "approved net" line, no breakdown).
  */
-function payBook_(me) {
-  var groups = payGroups_(), gName = {};
+function payBook_(me, o) {
+  o = o || {}; // o.group: one pay group only ('' = the general group); o.runId: that run alone stands for its month (the run page)
+  var groups = payGroups_(), gName = {}, oRun = o.runId ? findBy_(SHEETS.RUN, 'id', o.runId) : null;
   readAll_(SHEETS.PGRP).forEach(function (g) { gName[g.id] = g.nameAr || g.code || g.id; });
-  var runs = readAll_(SHEETS.RUN).filter(function (r) { return r.status !== 'cancelled' && !isDemoRun_(r) && runAccess_(me, r, groups); });
+  // o.open (executives, varianceSummary): every group that is not closed, stopped groups included (their managers list still counts)
+  var closed = {}; if (o.open) readAll_(SHEETS.PGRP).forEach(function (g) { if (pgManagers_(g).length) closed[g.id] = 1; });
+  var runs = readAll_(SHEETS.RUN).filter(function (r) { return r.status !== 'cancelled' && !isDemoRun_(r) && (o.open ? !closed[String(r.payGroupId || '')] : runAccess_(me, r, groups)) && (o.group === undefined || String(r.payGroupId || '') === o.group); });
   var months = {}; runs.forEach(function (r) { months[r.month] = 1; }); months = Object.keys(months).sort().reverse();
   var runIds = function (m) {
+    if (oRun && oRun.month === m && runs.some(function (r) { return r.id === oRun.id; })) return [oRun.id];
     var by = {}; runs.forEach(function (r) { if (r.month !== m) return; var g = String(r.payGroupId || ''); (by[g] = by[g] || []).push(r); });
     var out = []; Object.keys(by).forEach(function (g) { var rs = by[g], lk = rs.filter(function (r) { return r.status === 'locked'; }); (lk.length ? lk : rs).forEach(function (r) { out.push(r.id); }); });
     return out;
   };
   var slipsByRun = {}; readAll_(SHEETS.SLIP).forEach(function (x) { if (x.status !== 'void') (slipsByRun[x.runId] = slipsByRun[x.runId] || []).push(x); });
-  var runGroup = {}; runs.forEach(function (r) { var g = String(r.payGroupId || ''); runGroup[r.id] = g && gName[g] ? gName[g] : 'عام'; });
+  var runGroup = {}, runGid = {}; runs.forEach(function (r) { var g = String(r.payGroupId || ''); runGroup[r.id] = g && gName[g] ? gName[g] : 'عام'; runGid[r.id] = g; });
   var cache = {}, netOnly = {};
   var perMonth = function (m) {
     if (cache[m]) return cache[m];
@@ -1410,7 +1436,8 @@ function payBook_(me) {
       (slipsByRun[rid] || []).forEach(function (x) {
         var ls = lines_(x); slips++;
         if (ls.length === 1 && ls[0].code === 'other_earning' && /صافي الراتب المعتمد|approved net/i.test(String(ls[0].label || ''))) bare++;
-        var c = out[x.empId] = out[x.empId] || { gross: 0, deductions: 0, net: 0, gosiEmployee: 0, gosiEmployer: 0, companyCost: 0, paidDays: 0, absentDays: 0, lines: {}, group: runGroup[rid] };
+        var c = out[x.empId] = out[x.empId] || { gross: 0, deductions: 0, net: 0, gosiEmployee: 0, gosiEmployer: 0, companyCost: 0, paidDays: 0, absentDays: 0, lines: {}, group: runGroup[rid], gids: {}, slips: [] };
+        c.gids[runGid[rid]] = 1; c.slips.push({ id: x.id, ref: x.ref, runId: rid });
         c.gross += Number(x.gross) || 0; c.deductions += Number(x.deductions) || 0; c.net += Number(x.net) || 0;
         c.gosiEmployee += Number(x.gosiEmployee) || 0; c.gosiEmployer += Number(x.gosiEmployer) || 0;
         c.companyCost += Number(x.companyCost) || ((Number(x.gross) || 0) + (Number(x.gosiEmployer) || 0));
@@ -1480,8 +1507,15 @@ function api_payrollMonthly(req, me) {
 }
 function api_payrollVarianceMonth(req, me) {
   if (!canPayroll_(me)) fail_('forbidden');
-  var book = payBook_(me), months = book.months;
-  var month = String(req.month || '') || months[0] || '';
+  // runId (2026-11-25): one run against its own pay group's earlier months (the run page); someone paid by another group on
+  // either side is a transfer, never a joiner or a leaver
+  var vRun = null, global = null, book;
+  if (req.runId) {
+    vRun = findBy_(SHEETS.RUN, 'id', String(req.runId)); if (!vRun || vRun.status === 'cancelled' || isDemoRun_(vRun)) fail_('not_found'); if (!runAccess_(me, vRun)) fail_('forbidden');
+    book = payBook_(me, { group: String(vRun.payGroupId || ''), runId: vRun.id }); global = payBook_(me);
+  } else book = payBook_(me);
+  var months = book.months;
+  var month = vRun ? vRun.month : String(req.month || '') || months[0] || '';
   if (!month) return { ok: true, empty: true, months: [] };
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail_('bad_date');
   var pct = Math.max(1, Math.min(100, Number(req.pct) || VAR_PCT_));
@@ -1532,8 +1566,13 @@ function api_payrollVarianceMonth(req, me) {
     var e = emps[id] || { id: id, name: '?', empNo: '' }, c0 = cur[id] || null, b = baseOf(id), flags = [], score = 0, drv = {};
     VAR_DRIVERS_.forEach(function (k) { drv[k] = 0; });
     var everBefore = trendMonths.slice(0, 11).some(function (m) { return baseMonths.indexOf(m) < 0 && perMonth(m)[id]; });
-    if (c0 && !b) { if (everBefore) { flags.push('returner'); score += 25; } else { flags.push('joiner'); score += 30; } }
-    if (!c0 && b) { flags.push('leaver'); score += 35; }
+    var movedIn = c0 && !b && global && baseMonths.some(function (m) { return global.perMonth(m)[id]; }), movedOut = !c0 && b && global && global.perMonth(month)[id];
+    if (movedIn) { flags.push('transfer_in'); score += 10; }
+    else if (c0 && !b) { if (everBefore) { flags.push('returner'); score += 25; } else { flags.push('joiner'); score += 30; } }
+    if (movedOut) { flags.push('transfer_out'); score += 10; }
+    else if (!c0 && b) { flags.push('leaver'); score += 35; }
+    if (c0 && b && !global) { var gNow = Object.keys(c0.gids || {}).sort().join(), gWas = {}; bases.forEach(function (bb) { if (bb[id]) Object.keys(bb[id].gids || {}).forEach(function (g) { gWas[g] = 1; }); });
+      if (gNow !== Object.keys(gWas).sort().join()) { flags.push('transfer'); score += 5; } }
     var reasons = [];
     if (c0 && b) {
       var nc = chg(c0.net, b.net);
@@ -1568,6 +1607,7 @@ function api_payrollVarianceMonth(req, me) {
       cur: pick(c0), base: pick(b), net: chg(c0 ? c0.net : 0, b ? b.net : 0), gross: chg(c0 ? c0.gross : 0, b ? b.gross : 0), cost: chg(c0 ? c0.companyCost : 0, b ? b.companyCost : 0),
       package: pkg, pkgChange: c0 ? pkgChange(id) : null, drivers: drv, reasons: reasons.slice(0, 5), lines: lines, flags: flags, score: Math.round(score), hist: hist, histDays: histDays,
       // owner 2026-11-20: the salary change's own record (effective date, reason, approver) beside 'fixed pay changed'
+      slips: { cur: c0 ? c0.slips || [] : [], base: [].concat.apply([], bases.map(function (bb) { return bb[id] ? bb[id].slips || [] : []; })) },
       pkgNote: pk && flags.indexOf('package_change') >= 0 ? { from: String(pk.effectiveFrom || '').slice(0, 10), reason: String(pk.reason || '').slice(0, 200), by: ((emps[pk.approvedBy] || {}).name) || '' } : null });
   });
   // filters; the counts beside each option follow every other filter (varFilter_)
@@ -1626,10 +1666,17 @@ function api_payrollVarianceMonth(req, me) {
     pt.gross = r2_(pt.gross); pt.deductions = r2_(pt.deductions); pt.net = r2_(pt.net); pt.companyCost = r2_(pt.companyCost); return pt;
   });
   var opt = VF.options(all);
-  audit_(me.id, 'salary_view', '', { variance: month, compare: cmp });
+  // headcount bridge (2026-11-25): opening + joiners + returners + transfers in - leavers - transfers out = closing, with the people
+  var hb = { opening: 0, closing: 0, stayers: 0, joiners: [], returners: [], transferIn: [], leavers: [], transferOut: [] };
+  keep.forEach(function (x) { if (x.base) hb.opening++; if (x.cur) hb.closing++; if (x.cur && x.base) hb.stayers++;
+    var has = function (fl) { return x.flags.indexOf(fl) >= 0; };
+    if (!x.base && x.cur) (has('transfer_in') ? hb.transferIn : has('returner') ? hb.returners : hb.joiners).push(x.empId);
+    if (x.base && !x.cur) (has('transfer_out') ? hb.transferOut : hb.leavers).push(x.empId); });
+  audit_(me.id, 'salary_view', vRun ? vRun.id : '', { variance: month, compare: cmp, run: vRun ? vRun.ref : undefined });
   return { ok: true, month: month, compare: cmp, baseMonths: baseMonths, haveBase: haveBase, months: months, threshold: { pct: pct, min: minAmt },
     totals: totals, bridge: bridge, drivers: drivers, volumeRate: volumeRate, lines: lines, dims: dims, people: keep, trend: trend, netOnlyMonths: netOnlyMonths,
-    options: opt, flagCounts: flagCount, shown: keep.length, all: all.length };
+    options: opt, flagCounts: flagCount, shown: keep.length, all: all.length, headBridge: hb,
+    run: vRun ? { id: vRun.id, ref: vRun.ref, status: vRun.status, payGroupId: String(vRun.payGroupId || '') } : null };
 }
 
 
@@ -1686,4 +1733,591 @@ function api_payrollPivot(req, me) {
   audit_(me.id, 'salary_view', '', { pivot: months[0] + '..' + months[months.length - 1], detail: detail || undefined });
   return { ok: true, months: months, allMonths: allMonths, sponsors: sp, cells: Object.keys(cells).map(function (k) { return cells[k]; }), totals: totals,
     lineKeys: Object.keys(lineKeys).sort(), detail: detail, rows: rows };
+}
+
+
+// ======================================================================= preparation wizard (2026-11-24)
+// HR prepares a month in nine fixed steps (docs/research/2026-11-24-payroll-prep-wizard-rea.md): working days, employee status,
+// new hires, leavers, package changes, additions, deductions, review against last month, then approval by another payroll
+// holder (payrollApprove). A step opens only when every earlier step is confirmed. Each confirmation stores who, when and a
+// fingerprint of the step's data; when the data changes afterwards (a recalculation, a new adjustment, a package change) the
+// fingerprint no longer matches, that step opens again and every later step locks until it is confirmed again.
+var PREP_STEPS_ = ['days', 'status', 'hires', 'leavers', 'package', 'additions', 'deductions', 'review'];
+var PREP_FIXED_ = { basic: 1, housing: 1, transport: 1, allowance: 1 };
+
+/** A short fingerprint of a value (32-bit FNV-1a over its JSON). */
+function prepSig_(v) {
+  var s = JSON.stringify(v), h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+}
+function prepState_(run) { var p = parseJson_(run.prepJson, {}) || {}; p.steps = p.steps || {}; return p; }
+/** Must this run go through the wizard before approval? Every company run; never a demo run or an imported one. */
+function prepRequired_(run) { return !!run && !isDemoRun_(run) && String(run.scope || '') !== 'import'; }
+/** Everyone who confirmed a preparation step: none of them may approve the run. */
+function prepConfirmers_(run) { var o = {}, s = prepState_(run).steps; Object.keys(s).forEach(function (k) { if (s[k] && s[k].by) o[s[k].by] = 1; }); return o; }
+
+/** Last month's locked payslips of the same pay group, per person: days, fixed pay, net and each line. */
+function prepPrev_(run, me) {
+  var pm = addMonths_(run.month, -1), groups = payGroups_(), gid = String(run.payGroupId || ''), ids = {}, by = {}, tot = { headcount: 0, gross: 0, deductions: 0, net: 0 };
+  readAll_(SHEETS.RUN).forEach(function (r) { if (r.month === pm && r.status === 'locked' && String(r.payGroupId || '') === gid && runScope_(r) === runScope_(run) && runAccess_(me, r, groups)) ids[r.id] = 1; });
+  readAll_(SHEETS.SLIP).forEach(function (s) {
+    if (!ids[s.runId] || s.status === 'void') return;
+    var inf = parseJson_(s.infoJson, {}).info || {}, o = by[s.empId] = by[s.empId] || { days: 0, monthly: 0, gross: 0, deductions: 0, net: 0, lines: {} };
+    o.days += Number(s.paidDays) || 0; o.monthly = Number(inf.monthly) || o.monthly;
+    o.gross = r2_(o.gross + (Number(s.gross) || 0)); o.deductions = r2_(o.deductions + (Number(s.deductions) || 0)); o.net = r2_(o.net + (Number(s.net) || 0));
+    lines_(s).forEach(function (l) { var k = (l.kind === 'deduction' ? 'd:' : 'e:') + l.code; o.lines[k] = r2_((o.lines[k] || 0) + (Number(l.amount) || 0)); });
+    tot.headcount++; tot.gross += Number(s.gross) || 0; tot.deductions += Number(s.deductions) || 0; tot.net += Number(s.net) || 0;
+  });
+  Object.keys(tot).forEach(function (k) { tot[k] = r2_(tot[k]); });
+  return { month: pm, has: Object.keys(ids).length > 0, byEmp: by, totals: tot };
+}
+
+/** Everything the nine steps show, worked out from the run's current payslips and the books. Read-only. */
+function prepBuild_(run, me) {
+  var first = run.month + '-01', last = monthLast_(run.month), gid = String(run.payGroupId || ''), groups = payGroups_(), demo = demoEmpIds_();
+  var emps = {}; readAll_(SHEETS.EMP).forEach(function (e) { emps[e.id] = e; });
+  var slips = readAll_(SHEETS.SLIP).filter(function (s) { return s.runId === run.id && s.status !== 'void'; }).map(function (s) { return publicSlip_(s, emps); });
+  var inRun = {}; slips.forEach(function (s) { inRun[s.empId] = s; });
+  var prev = prepPrev_(run, me), pv = function (id) { return prev.byEmp[id] || null; };
+  var who = function (id) { var e = emps[id] || {}; return { empId: id, name: e.name || '', nameEn: e.nameEn || '', empNo: String(e.empNo || '') }; };
+  var mine = function (e) { return !demo[e.id] && groupOf_(e, groups) === gid; };
+  var adjs = readAll_(SHEETS.ADJ).filter(function (a) { return a.month === run.month && inRun[a.empId]; });
+  var adjByRef = {}; adjs.forEach(function (a) { if (a.ref) adjByRef[a.ref] = a; });
+  var steps = {};
+
+  // 1. working days in the attendance window (calendar month, or the pay group's cut-off window)
+  var win = pgWindow_(run.month, gid ? groups[gid] || null : null), dAll = [], dRows = [];
+  slips.forEach(function (s) {
+    var i = s.info || {}, p = pv(s.empId), r = Object.assign(who(s.empId), { days: s.paidDays || 0, was: p ? p.days : null, absent: s.absentDays || 0, lateMin: Number(i.lateMin) || 0,
+      otHours: Number(i.overtimeHours) || 0, attFrom: i.attFrom || '', attTo: i.attTo || '' });
+    dAll.push([r.empId, r.days, r.absent, r.lateMin, r.otHours, r.attFrom, r.attTo]);
+    if (r.days < 30 || r.absent || r.lateMin || r.otHours || (r.was != null && r.was !== r.days) || (prev.has && r.was == null)) dRows.push(r);
+  });
+  steps.days = { rows: dRows, total: slips.length, window: win, sig: prepSig_(dAll) };
+
+  // 2. status: suspended people of the group (not paid), leave and unpaid leave in the month
+  var stRows = [];
+  Object.keys(emps).forEach(function (id) { var e = emps[id];
+    if (!mine(e) || e.status !== 'suspended') return;
+    stRows.push(Object.assign(who(id), { kind: 'suspended', inRun: !!inRun[id], wasPaid: !!pv(id), days: 0, from: '', to: '' }));
+  });
+  readAll_(SHEETS.REQ).forEach(function (r) {
+    if (r.type !== 'leave' || r.status !== 'approved' || !inRun[r.empId]) return;
+    var a = maxDate_(String(r.fromDate).slice(0, 10), first), b = minDate_(String(r.toDate).slice(0, 10), last);
+    if (a > b) return;
+    var kind = r.subtype === 'unpaid' ? 'unpaid' : r.subtype === 'sick' ? 'sick' : 'leave';
+    stRows.push(Object.assign(who(r.empId), { kind: kind, subtype: String(r.subtype || ''), inRun: true, days: daysBetween_(a, b) + 1, from: a, to: b, ref: r.ref || '' }));
+  });
+  stRows.sort(function (x, y) { return String(x.name).localeCompare(String(y.name)) || String(x.from).localeCompare(String(y.from)); });
+  steps.status = { rows: stRows, total: slips.length, sig: prepSig_(stRows.map(function (r) { return [r.empId, r.kind, r.days, r.from, r.to, r.inRun]; })) };
+
+  // 3. new hires: on this run and not on last month's (or hired inside the month), paid by the day from the start date
+  var hRows = [];
+  slips.forEach(function (s) {
+    var e = emps[s.empId] || {}, hire = String(e.hireDate || '').slice(0, 10) || joinedDate_(e), i = s.info || {};
+    if (!((hire >= first && hire <= last) || (prev.has && !pv(s.empId)))) return;
+    hRows.push(Object.assign(who(s.empId), { hireDate: hire, from: i.from || '', days: s.paidDays || 0, monthly: Number(i.monthly) || 0, gross: s.gross, net: s.net,
+      late: hire < first, noPackage: (s.warnings || []).indexOf('no_package') >= 0 }));
+  });
+  steps.hires = { rows: hRows, sig: prepSig_(hRows.map(function (r) { return [r.empId, r.hireDate, r.days, r.gross]; })) };
+
+  // 4. leavers: a last working day up to this month's end, or paid last month and not on this run
+  var fs = {}; readAll_(SHEETS.FSET).forEach(function (x) { if (x.status !== 'cancelled') fs[x.empId] = x; });
+  var lRows = [], seenL = {};
+  var leaver = function (id, why) {
+    if (seenL[id]) return; seenL[id] = 1;
+    var e = emps[id] || {}, s = inRun[id], f = fs[id], lwd = String(e.lastWorkingDay || '').slice(0, 10);
+    lRows.push(Object.assign(who(id), { lastDay: lwd, why: why, inRun: !!s, days: s ? s.paidDays : 0, net: s ? s.net : 0, status: e.status || '',
+      settlement: f ? { ref: f.ref, status: f.status, net: Number(f.net) || 0, lastDay: String(f.lastDay).slice(0, 10) } : null, paidBySettlement: fsPaidMonth_(id, run.month) }));
+  };
+  Object.keys(emps).forEach(function (id) { var e = emps[id], lwd = String(e.lastWorkingDay || '').slice(0, 10);
+    if (mine(e) && lwd && lwd <= last && (lwd >= first || inRun[id] || pv(id))) leaver(id, 'last_day'); });
+  var lcc = lcCovered_(); // paid in advance by a leave clearance: on leave, not a leaver
+  Object.keys(prev.byEmp).forEach(function (id) { if (!inRun[id]) leaver(id, (emps[id] || {}).status === 'suspended' ? 'suspended' : (lcc[id] || []).some(function (c) { return c.to >= first; }) ? 'leave_clearance' : 'not_in_run'); });
+  steps.leavers = { rows: lRows, sig: prepSig_(lRows.map(function (r) { return [r.empId, r.lastDay, r.inRun, r.days, r.settlement && r.settlement.status]; })) };
+
+  // 5. package changes: an approved package effective this month, or fixed pay different from last month's (a raise approved
+  // after last month was locked, back-dated into it, shows here through the difference)
+  var pmFirst = first, pRows = [], comps = readAll_(SHEETS.COMP);
+  slips.forEach(function (s) {
+    var now = Number((s.info || {}).monthly) || 0, p = pv(s.empId), ch = null;
+    comps.forEach(function (c) { if (c.empId === s.empId && c.status === 'approved' && String(c.effectiveFrom) >= pmFirst && String(c.effectiveFrom) <= last && better_(c, ch)) ch = c; });
+    if (!ch && !(p && Math.abs(p.monthly - now) > 0.005)) return;
+    var pk = (s.info || {}).package || {};
+    pRows.push(Object.assign(who(s.empId), { was: p ? p.monthly : null, now: now, basic: Number(pk.basic) || 0, housing: Number(pk.housing) || 0,
+      effectiveFrom: ch ? String(ch.effectiveFrom).slice(0, 10) : '', reason: ch ? String(ch.reason || '') : '', approvedBy: ch && emps[ch.approvedBy] ? emps[ch.approvedBy].name : '',
+      approvedAt: ch ? String(ch.approvedAt || '').slice(0, 10) : '', ref: ch ? String(ch.ref || '') : '' }));
+  });
+  steps.package = { rows: pRows, sig: prepSig_(pRows.map(function (r) { return [r.empId, r.was, r.now, r.effectiveFrom, r.ref]; })) };
+
+  // 6. additions (everything earned beyond fixed pay), each supporting document shown; 7. deductions
+  var lineRows = function (kind) {
+    var rows = [], all = [], ded = kind === 'deduction';
+    slips.forEach(function (s) {
+      var ls = (s.lines || []).filter(function (l) { return l.kind === kind && !(!ded && PREP_FIXED_[l.code]) && Number(l.amount) > 0; });
+      var p = pv(s.empId), was = 0;
+      if (p) Object.keys(p.lines).forEach(function (k) { if (k.charAt(0) === (ded ? 'd' : 'e') && !(!ded && PREP_FIXED_[k.slice(2)])) was += p.lines[k]; });
+      var now = r2_(ls.reduce(function (t, l) { return t + Number(l.amount); }, 0));
+      all.push([s.empId, ls.map(function (l) { return [l.code, l.ref || '', l.amount]; })]);
+      if (!ls.length && !(was > 0)) return;
+      rows.push(Object.assign(who(s.empId), { slipId: s.id, now: now, was: p ? r2_(was) : null, warnings: (s.warnings || []).filter(function (w) { return /capped|deferred|negative/.test(w); }),
+        lines: ls.map(function (l) { var a = l.ref && adjByRef[l.ref];
+          return { code: l.code, label: l.label || '', amount: l.amount, ref: l.ref || '', hours: l.hours || 0, days: l.days || 0, reduced: l.reduced || 0,
+            doc: (a && a.docRef) || '', copied: !!(a && a.copiedFrom), needDoc: !ded && !!PAY_SUPPORT_CODES[l.code], key: s.id + ':' + l.code + (l.ref ? ':' + l.ref : '') }; }) }));
+    });
+    return { rows: rows, all: all };
+  };
+  var ad = lineRows('earning'), dd = lineRows('deduction');
+  // adjustments typed (or deleted) after the last calculation are not on the payslips yet: steps 6-8 ask for a recalculation first
+  var onSlip = {}; slips.forEach(function (s) { (s.lines || []).forEach(function (l) { if (l.ref) onSlip[s.empId + '|' + l.ref] = 1; }); });
+  var pending = adjs.filter(function (a) { return a.status !== 'deleted' && a.code !== 'fine' && a.code !== 'overtime_hours' && !onSlip[a.empId + '|' + a.ref]; }).length +
+    adjs.filter(function (a) { return a.status === 'deleted' && onSlip[a.empId + '|' + a.ref]; }).length;
+  var adjSig = function (ded) { return adjs.filter(function (a) { return a.status !== 'deleted' && (ADJ_CODES[a.code] === 'deduction') === ded; }).map(function (a) { return [a.ref, a.code, Number(a.amount)]; }).sort(); };
+  steps.additions = { rows: ad.rows, sig: prepSig_([ad.all, adjSig(false)]) };
+  steps.deductions = { rows: dd.rows, sig: prepSig_([dd.all, adjSig(true)]) };
+
+  // 8. review against last month: totals, people whose net moved by VAR_PCT_ % and VAR_MIN_ SAR or more, blocking problems
+  // a negative net blocks; someone with no approved package (an account not paid through payroll) is listed by name, paid nothing
+  var t = totals_(readAll_(SHEETS.SLIP).filter(function (s) { return s.runId === run.id; })), vRows = [], errors = [], noPkg = [], warns = {};
+  slips.forEach(function (s) {
+    (s.warnings || []).forEach(function (w) { warns[w] = (warns[w] || 0) + 1; if (w === 'net_negative') errors.push(Object.assign(who(s.empId), { code: w })); if (w === 'no_package') noPkg.push(who(s.empId)); });
+    var p = pv(s.empId); if (!p) return;
+    var d = r2_(s.net - p.net);
+    if (!(Math.abs(d) >= VAR_MIN_ && (!p.net || Math.abs(d) / Math.abs(p.net) * 100 >= VAR_PCT_))) return;
+    // what moved: each pay line against last month, biggest effect on net first (2026-11-25, for the written explanation)
+    var now = {}; (s.lines || []).forEach(function (l) { var k = (l.kind === 'deduction' ? 'd:' : 'e:') + l.code; now[k] = r2_((now[k] || 0) + (Number(l.amount) || 0)); });
+    var why = Object.keys(now).concat(Object.keys(p.lines)).filter(function (k, i, a) { return a.indexOf(k) === i; }).map(function (k) {
+      var df = r2_((now[k] || 0) - (p.lines[k] || 0)); return { line: k, from: p.lines[k] || 0, to: now[k] || 0, effect: k.charAt(0) === 'd' ? -df : df }; })
+      .filter(function (x) { return Math.abs(x.effect) >= 0.01; }).sort(function (a, b) { return Math.abs(b.effect) - Math.abs(a.effect); }).slice(0, 4);
+    vRows.push(Object.assign(who(s.empId), { was: p.net, now: s.net, diff: d, why: why, daysWas: p.days, daysNow: s.paidDays || 0 }));
+  });
+  vRows.sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
+  var vNotes = varNotesOf_(run, slips, emps); vRows.forEach(function (r) { r.note = vNotes[r.empId] || null; });
+  var unexplained = vRows.filter(function (r) { return !r.note || r.note.stale || r.note.status === 'query'; }).length;
+  steps.review = { rows: vRows, totals: { headcount: t.headcount, gross: t.gross, deductions: t.deductions, net: t.net }, prevTotals: prev.totals,
+    joiners: hRows.length, leavers: lRows.filter(function (r) { return !r.inRun; }).length, errors: errors, noPackage: noPkg, unexplained: unexplained, warnings: warns, pct: VAR_PCT_, min: VAR_MIN_,
+    sig: prepSig_([t.headcount, t.gross, t.deductions, t.net, slips.map(function (s) { return [s.empId, s.net]; })]) };
+
+  // states: done (confirmed, unchanged), open (the first not done; 'stale' when its confirmation no longer matches), locked
+  var st = prepState_(run), ok = true, open = '';
+  PREP_STEPS_.forEach(function (k, n) {
+    var c = st.steps[k] || null, x = steps[k];
+    x.key = k; x.n = n + 1; x.count = x.rows.length;
+    x.confirmed = c ? { by: c.by, byName: emps[c.by] ? emps[c.by].name : '', at: c.at, note: c.note || '', count: c.count } : null;
+    x.stale = !!(c && c.sig !== x.sig);
+    if (ok && c && !x.stale) x.state = 'done';
+    else if (ok) { x.state = 'open'; ok = false; open = k; }
+    else x.state = 'locked';
+  });
+  return { steps: PREP_STEPS_.map(function (k) { return steps[k]; }), open: open, complete: ok, pendingAdjustments: pending, prev: { month: prev.month, has: prev.has },
+    support: st.support || {} };
+}
+
+function api_payrollPrep(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var run = findBy_(SHEETS.RUN, 'id', req.id); if (run && !runAccess_(me, run)) fail_('forbidden');
+  if (!run || run.status === 'cancelled') fail_('not_found');
+  var b = prepBuild_(run, me), emps = {}; readAll_(SHEETS.EMP).forEach(function (e) { emps[e.id] = e.name; });
+  audit_(me.id, 'salary_view', run.id, { payroll: run.ref, prep: 1 });
+  var o = publicRun_(run); o.preparedByName = emps[run.preparedBy] || ''; o.approvedByName = emps[run.approvedBy] || '';
+  return { ok: true, run: o, steps: b.steps, open: b.open, complete: b.complete, required: prepRequired_(run), pendingAdjustments: b.pendingAdjustments, prev: b.prev,
+    support: b.support, me: me.id, canApprove: canApprovePayroll_(me) && run.status === 'draft' && run.preparedBy !== me.id && !prepConfirmers_(run)[me.id] };
+}
+
+/** Confirm one step. The page sends the fingerprint it showed; a different one means the data moved since (prep_changed). */
+function api_payrollPrepConfirm(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var k = String(req.step || '');
+  if (PREP_STEPS_.indexOf(k) < 0) fail_('bad_value');
+  return withLock_(function () {
+    var run = findBy_(SHEETS.RUN, 'id', req.id); if (run && !runAccess_(me, run)) fail_('forbidden');
+    if (!run || run.status !== 'draft') fail_('not_found');
+    if (!prepRequired_(run)) fail_('bad_value');
+    var b = prepBuild_(run, me), x = b.steps[PREP_STEPS_.indexOf(k)];
+    if (x.state === 'locked') fail_('prep_step_locked');
+    if (String(req.sig || '') !== x.sig) fail_('prep_changed');
+    if (b.pendingAdjustments && (k === 'additions' || k === 'deductions' || k === 'review')) fail_('recalc_needed');
+    var st = prepState_(run), now = new Date().toISOString();
+    if (k === 'additions') { // every addition that needs a document has one: from its adjustment, or typed here (an overtime sheet)
+      var given = req.support && typeof req.support === 'object' ? req.support : {}, sup = st.support || {};
+      x.rows.forEach(function (r) { r.lines.forEach(function (l) {
+        if (!l.needDoc || l.doc) return;
+        var doc = str_(given[l.key], 200) || str_(sup[l.key], 200);
+        if (!doc) fail_('support_missing');
+        sup[l.key] = doc;
+      }); });
+      st.support = sup;
+    }
+    if (k === 'review' && x.errors.length) fail_('prep_errors');
+    if (k === 'review' && x.unexplained) fail_('variance_unexplained'); // every mover explained in writing first (2026-11-25)
+    st.steps[k] = { by: me.id, at: now, sig: x.sig, count: x.rows.length, note: str_(req.note, 300) };
+    run.prepJson = JSON.stringify(st); run.updatedAt = now;
+    update_(SHEETS.RUN, run);
+    audit_(me.id, 'payroll_prep_confirm', run.id, { ref: run.ref, step: k, n: x.n, people: x.rows.length });
+    return { ok: true, step: k, at: now };
+  });
+}
+
+
+// ======================================================================= variance explanations (2026-11-25)
+// docs/research/2026-11-25-variance-engine-rea.md P1-2. Every person whose net moved by the review threshold (prep step 8) needs a
+// written reason before step 8 can be confirmed, so before the run can be approved. The note is fingerprinted with the payslip it
+// explains (net and every line): a recalculation that changes the payslip reopens it. A second payroll person may accept it.
+var VAR_REASONS_ = ['pay_rise', 'joiner', 'leaver', 'overtime', 'one_off', 'absence', 'deduction', 'correction', 'error_fix', 'other'];
+function varSlipSig_(s) { var ls = (s.lines || lines_(s)).map(function (l) { return [l.kind, l.code, l.ref || '', Number(l.amount)]; }).sort(); return prepSig_([Number(s.net), ls]); }
+/** The run's notes per person, each marked stale when its payslip changed since. */
+function varNotesOf_(run, slips, emps) {
+  var bySlip = {}; slips.forEach(function (s) { bySlip[s.empId] = s; });
+  var out = {};
+  readAll_(SHEETS.VNOTE).forEach(function (n) {
+    if (n.runId !== run.id) return;
+    var s = bySlip[n.empId], o = { id: n.id, reason: n.reason, note: n.note, status: n.status, by: n.by, byName: emps && emps[n.by] ? emps[n.by].name : '', at: n.at,
+      acceptedBy: n.acceptedBy, acceptedByName: emps && emps[n.acceptedBy] ? emps[n.acceptedBy].name : '', acceptedAt: n.acceptedAt, stale: !s || varSlipSig_(s) !== n.sig };
+    out[n.empId] = o;
+  });
+  return out;
+}
+/** Write, change or accept one explanation. Never on one's own pay; acceptance by someone other than the author. */
+function api_varianceNote(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  return withLock_(function () {
+    var run = findBy_(SHEETS.RUN, 'id', String(req.runId || '')); if (run && !runAccess_(me, run)) fail_('forbidden');
+    if (!run || run.status !== 'draft') fail_('not_found');
+    var empId = String(req.empId || ''); if (empId === me.id) fail_('cannot_change_own_salary');
+    var slip = readAll_(SHEETS.SLIP).filter(function (s) { return s.runId === run.id && s.empId === empId && s.status !== 'void'; })[0];
+    if (!slip) fail_('not_found');
+    var now = new Date().toISOString(), row = readAll_(SHEETS.VNOTE).filter(function (n) { return n.runId === run.id && n.empId === empId; })[0] || null, sig = varSlipSig_(slip);
+    if (req.accept) {
+      if (!row || row.sig !== sig || row.status === 'query') fail_('not_found');
+      if (row.by === me.id) fail_('second_approver_required');
+      row.status = 'accepted'; row.acceptedBy = me.id; row.acceptedAt = now; update_(SHEETS.VNOTE, row);
+      audit_(me.id, 'variance_accept', run.id, { ref: run.ref, emp: empId });
+      return { ok: true, status: row.status };
+    }
+    var reason = String(req.reason || ''), note = str_(req.note, 300), status = req.status === 'query' ? 'query' : 'explained';
+    if (VAR_REASONS_.indexOf(reason) < 0) fail_('bad_value');
+    if (!note) fail_('note_required');
+    var fresh = { runId: run.id, month: run.month, empId: empId, sig: sig, reason: reason, note: note, status: status, by: me.id, at: now, acceptedBy: '', acceptedAt: '' };
+    if (row) { Object.keys(fresh).forEach(function (k) { row[k] = fresh[k]; }); update_(SHEETS.VNOTE, row); }
+    else { row = Object.assign({ id: newId_('V') }, fresh); append_(SHEETS.VNOTE, row); }
+    audit_(me.id, 'variance_note', run.id, { ref: run.ref, emp: empId, reason: reason, status: status });
+    return { ok: true, id: row.id, status: status, sig: sig };
+  });
+}
+/** The run's flagged movers (prep step 8 rows) with their explanations and a summary. Read only. */
+function api_varianceNotes(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var run = findBy_(SHEETS.RUN, 'id', String(req.runId || '')); if (run && !runAccess_(me, run)) fail_('forbidden');
+  if (!run || run.status === 'cancelled') fail_('not_found');
+  var b = prepBuild_(run, me), rv = b.steps[PREP_STEPS_.indexOf('review')];
+  var sum = { flagged: rv.rows.length, explained: 0, accepted: 0, query: 0, open: 0 };
+  rv.rows.forEach(function (r) { var n = r.note; if (!n || n.stale) sum.open++; else if (n.status === 'query') { sum.query++; sum.open++; } else { sum.explained++; if (n.status === 'accepted') sum.accepted++; } });
+  var emps = {}; readAll_(SHEETS.EMP).forEach(function (e) { emps[e.id] = e; });
+  var slips = readAll_(SHEETS.SLIP).filter(function (x) { return x.runId === run.id && x.status !== 'void'; });
+  return { ok: true, run: publicRun_(run), rows: rv.rows, summary: sum, reasons: VAR_REASONS_, me: me.id, all: varNotesOf_(run, slips, emps) }; // all: every note of the run, movers or not
+}
+
+
+// ======================================================================= pay-line trend (2026-11-25, variance study P1-3)
+/** Every pay line month by month (up to 24 months): amount, people paid, average per head, change on the month and on the same
+ *  month last year, and flags when a line appears, disappears or moves by the threshold. line + month: the people behind that
+ *  cell with their payslips. Payroll access only, through payBook_ (closed pay groups stay closed). Read only. */
+function api_varianceLines(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var book = payBook_(me), to = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.to || '')) ? String(req.to) : book.months[0];
+  if (!to) return { ok: true, empty: true, months: [], lines: [] };
+  var n = Math.max(2, Math.min(24, Number(req.n) || 12)), months = []; for (var i = n - 1; i >= 0; i--) months.push(addMonths_(to, -i));
+  var VF = varFilter_(req.filters), pct = Math.max(1, Math.min(100, Number(req.pct) || VAR_PCT_)), minAmt = req.min == null || req.min === '' ? VAR_MIN_ : Math.max(0, Number(req.min) || 0);
+  var emps = book.emps, passes = {};
+  var ok = function (id) { if (passes[id] === undefined) { var e = emps[id] || { id: id }; passes[id] = VF.pass({ dims: book.dimsOf(e), name: e.name || '', empNo: e.empNo || '' }); } return passes[id]; };
+  var cell = function (m) { var pm = book.perMonth(m), o = {}; Object.keys(pm).forEach(function (id) { if (!ok(id)) return; Object.keys(pm[id].lines).forEach(function (k) { var c = o[k] = o[k] || { amt: 0, people: 0 }; c.amt = r2_(c.amt + pm[id].lines[k]); if (pm[id].lines[k]) c.people++; }); }); return o; };
+  var per = {}, keys = {}; months.concat([addMonths_(to, -12)]).forEach(function (m) { if (per[m]) return; per[m] = cell(m); Object.keys(per[m]).forEach(function (k) { if (months.indexOf(m) >= 0) keys[k] = 1; }); });
+  var netOnly = months.filter(function (m) { return book.isNetOnly(m); }), have = months.filter(function (m) { return book.runIds(m).length; });
+  var lines = Object.keys(keys).map(function (k) {
+    var mm = {}, flags = [], prevM = null;
+    months.forEach(function (m) {
+      var c = per[m][k] || { amt: 0, people: 0 }; mm[m] = { amt: c.amt, people: c.people, avg: c.people ? r2_(c.amt / c.people) : 0 };
+      if (prevM && have.indexOf(m) >= 0 && have.indexOf(prevM) >= 0 && netOnly.indexOf(m) < 0 && netOnly.indexOf(prevM) < 0) {
+        var a = mm[prevM].amt, b = c.amt, d = r2_(b - a);
+        if (!a && b >= minAmt) flags.push({ month: m, kind: 'new' }); else if (a >= minAmt && !b) flags.push({ month: m, kind: 'gone' });
+        else if (a && Math.abs(d) >= minAmt && Math.abs(d) / Math.abs(a) * 100 >= pct) flags.push({ month: m, kind: d > 0 ? 'up' : 'down', diff: d });
+      }
+      prevM = m;
+    });
+    var ly = (per[addMonths_(to, -12)][k] || { amt: 0 }).amt, last = mm[to].amt;
+    return { code: k, driver: varDriver_(k), m: mm, flags: flags, yoy: { base: ly, diff: r2_(last - ly), pct: ly ? r2_((last - ly) / Math.abs(ly) * 100) : null }, total: r2_(months.reduce(function (t, m) { return t + mm[m].amt; }, 0)) };
+  }).sort(function (a, b) { return Math.abs(b.total) - Math.abs(a.total); });
+  var out = { ok: true, to: to, months: months, have: have, netOnlyMonths: netOnly, threshold: { pct: pct, min: minAmt }, lines: lines, options: VF.options(Object.keys(emps).map(function (id) { var e = emps[id]; return { dims: book.dimsOf(e), name: e.name || '', empNo: e.empNo || '' }; })) };
+  var line = String(req.line || ''), cm = String(req.month || '');
+  if (line && months.indexOf(cm) >= 0) { // the drill: who is behind one cell, against the month before
+    var pm = book.perMonth(cm), pb = book.perMonth(addMonths_(cm, -1));
+    out.people = Object.keys(pm).filter(function (id) { return ok(id) && (pm[id].lines[line] || (pb[id] && pb[id].lines[line])); }).concat(Object.keys(pb).filter(function (id) { return ok(id) && !pm[id] && pb[id].lines[line]; }))
+      .map(function (id) { var e = emps[id] || {}, a = pm[id] ? pm[id].lines[line] || 0 : 0, b = pb[id] ? pb[id].lines[line] || 0 : 0;
+        return { empId: id, empNo: String(e.empNo || ''), name: e.name || '', amount: r2_(a), before: r2_(b), diff: r2_(a - b), slips: pm[id] ? pm[id].slips || [] : [] }; })
+      .sort(function (a, b) { return Math.abs(b.amount) - Math.abs(a.amount); });
+    out.line = line; out.month = cm;
+  }
+  audit_(me.id, 'salary_view', '', { varianceLines: to, n: n, drill: line ? line + '@' + cm : undefined });
+  return out;
+}
+
+// ======================================================================= payroll-to-payment reconciliation (P1-4)
+/** For a month (and optionally one pay group): run net against the transferable bank file, against the WPS file as generated and
+ *  as confirmed by the bank, the GOSI deducted on payslips against the month's GOSI wage reconciliation, and the run against its
+ *  payroll journal (net payable, GOSI payable, balanced, unchanged since generated). Every mismatch names its people. Read only. */
+function api_payReconcile(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var month = String(req.month || ''), groups = payGroups_(), gid = req.payGroupId == null ? null : String(req.payGroupId);
+  var runs = readAll_(SHEETS.RUN).filter(function (r) { return r.status !== 'cancelled' && !isDemoRun_(r) && runAccess_(me, r, groups) && (gid === null || String(r.payGroupId || '') === gid); });
+  var months = runs.map(function (r) { return r.month; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort().reverse();
+  if (!month) month = months[0] || '';
+  if (!month) return { ok: true, empty: true, months: [] };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail_('bad_date');
+  var emps = {}; readAll_(SHEETS.EMP).forEach(function (e) { emps[e.id] = e; });
+  var priv = {}; readAll_(SHEETS.PRIV).forEach(function (p) { priv[p.empId] = p; });
+  var gName = function (g) { return g && groups[g] ? groups[g].nameAr : 'المجموعة العامة'; };
+  var who = function (id) { var e = emps[id] || {}; return { empId: id, empNo: String(e.empNo || ''), name: e.name || '' }; };
+  var slipsAll = readAll_(SHEETS.SLIP), wps = readAll_(SHEETS.WPS), recon = readAll_(SHEETS.RECON).filter(function (x) { return x.month === month; });
+  var mine = runs.filter(function (r) { return r.month === month; }).sort(function (a, b) { return String(a.payGroupId || '').localeCompare(String(b.payGroupId || '')); });
+  var check = function (key, ours, theirs, people, extra) { var d = theirs == null ? null : r2_(ours - theirs); return Object.assign({ key: key, ours: r2_(ours), theirs: theirs == null ? null : r2_(theirs), diff: d,
+    status: theirs == null ? 'missing' : Math.abs(d) < 0.01 && !(people || []).length ? 'ok' : 'mismatch', people: people || [] }, extra || {}); };
+  var out = mine.map(function (run) {
+    var slips = slipsAll.filter(function (s) { return s.runId === run.id && s.status !== 'void'; }), t = totals_(slips), checks = [];
+    // 1. what the bank can be told to pay: positive net and a valid IBAN; the rest is named
+    var bankOk = 0, held = [];
+    slips.forEach(function (s) { var net = Number(s.net) || 0, gross = Number(s.gross) || 0, iban = String((priv[s.empId] || {}).iban || '').replace(/\s+/g, '').toUpperCase();
+      if (!gross && !net) return;
+      var why = !(net > 0) ? 'net_not_positive' : !iban ? 'no_iban' : !ibanOk_(iban) ? 'bad_iban' : '';
+      if (why) held.push(Object.assign(who(s.empId), { net: r2_(net), why: why, payslip: s.ref })); else bankOk = r2_(bankOk + net); });
+    checks.push(check('bank_file', t.net, bankOk, held));
+    // 2. the WPS file as generated, and as the bank / Mudad confirmed it
+    var log = wps.filter(function (w) { return w.runId === run.id && w.status !== 'cancelled'; }).sort(function (a, b) { return String(b.generatedAt).localeCompare(String(a.generatedAt)); })[0] || null;
+    checks.push(check('wps_generated', t.net, log ? Number(log.total) || 0 : null, [], { ref: log ? log.ref : '', at: log ? log.generatedAt : '' }));
+    checks.push(check('wps_confirmed', t.net, log && log.status === 'confirmed' ? Number(log.total) || 0 : null, [], { ref: log ? log.ref : '', bankRef: log ? log.bankRef || '' : '', state: log ? log.status : '' }));
+    // 3. GOSI: payslip contributions, and the month's wage reconciliation with GOSI (open mismatches name people)
+    var g = recon.filter(function (x) { return x.source === 'gosi'; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0] || null, gp = [];
+    if (g && g.status !== 'resolved') parseJson_(g.mismatchesJson, []).forEach(function (m) { var e = Object.keys(emps).filter(function (k) { return String(emps[k].empNo) === String(m.empNo); })[0]; if (e && slips.some(function (s) { return s.empId === e; })) gp.push(Object.assign(who(e), { diff: m.diff, why: 'gosi_wage' })); });
+    checks.push(check('gosi', t.gosiEmployee + t.gosiEmployer, g ? r2_(t.gosiEmployee + t.gosiEmployer) : null, gp, { employee: t.gosiEmployee, employer: t.gosiEmployer, ref: g ? g.ref : '', state: g ? g.status : '' }));
+    // 4. the payroll journal: generated, balanced, its net payable equal to the run, unchanged since generated
+    var jl = readAll_(SHEETS.JOURNAL).filter(function (j) { return j.runId === run.id && j.status !== 'cancelled'; }).sort(function (a, b) { return String(b.generatedAt).localeCompare(String(a.generatedAt)); })[0] || null, jNow = null;
+    if (run.status === 'locked') try { jNow = journalOf_(run); } catch (e) { jNow = null; }
+    var netPay = jNow ? r2_(jNow.lines.filter(function (l) { return l.key === 'net_payable'; }).reduce(function (s2, l) { return s2 + (Number(l.credit) || 0) - (Number(l.debit) || 0); }, 0)) : null;
+    checks.push(check('journal', t.net, jl && jNow ? netPay : null, [], { ref: jl ? jl.ref : '', state: jl ? jl.status : '', balanced: jNow ? Math.abs(jNow.debit - jNow.credit) < 0.005 : null,
+      unchanged: jl && jNow ? Math.abs((Number(jl.debit) || 0) - jNow.debit) < 0.005 : null, debit: jNow ? jNow.debit : null }));
+    return { run: { id: run.id, ref: run.ref, status: run.status, payGroupId: String(run.payGroupId || ''), group: gName(String(run.payGroupId || '')) }, totals: t, checks: checks,
+      ok: checks.every(function (c) { return c.status === 'ok'; }) };
+  });
+  audit_(me.id, 'salary_view', '', { reconcile: month, runs: out.length });
+  return { ok: true, month: month, months: months, runs: out };
+}
+
+// ======================================================================= executive variance summary (P1-5)
+/** What changed in payroll cost for executives (and HR / payroll): totals, the bridge, the headcount bridge and the main
+ *  dimensions, never a name. A dimension row of fewer than 5 people in either month is folded; a filter that leaves fewer
+ *  than 5 people is refused (group_too_small); drivers are shown only for 5 people or more. Runs: every pay group that is
+ *  not closed (a closed group stays with its own payroll staff); payroll staff see what payBook_ lets them see. Read only. */
+function api_varianceSummary(req, me) {
+  var exec = hasRole_(me, 'executive'), pay = canPayroll_(me);
+  if (!exec && !pay) fail_('forbidden');
+  var MIN = MIN_REPORT_GROUP_, book = payBook_(me, pay ? {} : { open: true }), months = book.months;
+  var month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.month || '')) ? String(req.month) : months[0];
+  if (!month) return { ok: true, empty: true, months: [] };
+  var cmp = ['m1', 'avg3', 'yoy'].indexOf(String(req.compare)) >= 0 ? String(req.compare) : 'm1';
+  var baseMonths = cmp === 'avg3' ? [1, 2, 3].map(function (k) { return addMonths_(month, -k); }) : [addMonths_(month, cmp === 'yoy' ? -12 : -1)];
+  var dimsK = ['department', 'payGroup', 'city', 'saudi'], f = req.filters || {}, emps = book.emps;
+  var pass = function (d) { return dimsK.every(function (k) { return !Array.isArray(f[k]) || !f[k].length || f[k].indexOf(d[k]) >= 0; }); };
+  var cur = book.perMonth(month), bases = baseMonths.map(book.perMonth), ids = {};
+  Object.keys(cur).forEach(function (k) { ids[k] = 1; }); bases.forEach(function (b) { Object.keys(b).forEach(function (k) { ids[k] = 1; }); });
+  var rows = [];
+  Object.keys(ids).forEach(function (id) {
+    var e = emps[id] || { id: id }, d = book.dimsOf(e); if (!pass(d)) return;
+    var c0 = cur[id] || null, got = bases.filter(function (bb) { return bb[id]; }).map(function (bb) { return bb[id]; }), n = got.length, b = null, drv = {};
+    if (n) { b = { net: 0, cost: 0, lines: {} }; got.forEach(function (g) { b.net += g.net / n; b.cost += g.companyCost / n; Object.keys(g.lines).forEach(function (k) { b.lines[k] = (b.lines[k] || 0) + g.lines[k] / n; }); }); }
+    if (c0 && b) Object.keys(c0.lines).concat(Object.keys(b.lines)).filter(function (k, i, a) { return a.indexOf(k) === i; }).forEach(function (k) { var dd = (c0.lines[k] || 0) - (b.lines[k] || 0); drv[varDriver_(k)] = (drv[varDriver_(k)] || 0) + (k.indexOf('d:') === 0 ? -dd : dd); });
+    rows.push({ d: d, cur: c0 ? { net: c0.net, cost: c0.companyCost } : null, base: b, drv: drv });
+  });
+  var curN = rows.filter(function (r) { return r.cur; }).length, baseN = rows.filter(function (r) { return r.base; }).length;
+  if (!pay && (curN < MIN || (baseN && baseN < MIN))) fail_('group_too_small'); // fewer than 5 people (a filter, or a small company): no amounts at all
+  var sum = function (list, side, k) { return r2_(list.reduce(function (t, r) { return t + (r[side] ? r[side][k] : 0); }, 0)); };
+  var joiners = rows.filter(function (r) { return r.cur && !r.base; }), leavers = rows.filter(function (r) { return !r.cur && r.base; }), stay = rows.filter(function (r) { return r.cur && r.base; });
+  var drivers = null;
+  if (pay || stay.length >= MIN) { drivers = {}; VAR_DRIVERS_.forEach(function (k) { drivers[k] = r2_(stay.reduce(function (t, r) { return t + (r.drv[k] || 0); }, 0)); });
+    var expl = VAR_DRIVERS_.reduce(function (t, k) { return t + drivers[k]; }, 0); drivers.other = r2_(drivers.other + r2_(sum(stay, 'cur', 'net') - sum(stay, 'base', 'net') - expl)); }
+  // money of joiners and leavers only when each side has 5 people or more (a single joiner's pay is that person's salary)
+  var bridge = { from: sum(rows, 'base', 'net'), to: sum(rows, 'cur', 'net'), joiners: pay || joiners.length >= MIN ? sum(joiners, 'cur', 'net') : null,
+    leavers: pay || leavers.length >= MIN ? -sum(leavers, 'base', 'net') : null };
+  bridge.stayers = r2_(bridge.to - bridge.from - (bridge.joiners || 0) - (bridge.leavers || 0)); if (bridge.joiners === null || bridge.leavers === null) bridge.stayers = null;
+  var dims = {}, folded = 0;
+  dimsK.forEach(function (k) {
+    var by = {};
+    rows.forEach(function (r) { var v = r.d[k], o = by[v] = by[v] || { key: v, headCur: 0, headBase: 0, netCur: 0, netBase: 0, costCur: 0, costBase: 0, joiners: 0, leavers: 0 };
+      if (r.cur) { o.headCur++; o.netCur += r.cur.net; o.costCur += r.cur.cost; } if (r.base) { o.headBase++; o.netBase += r.base.net; o.costBase += r.base.cost; }
+      if (r.cur && !r.base) o.joiners++; if (!r.cur && r.base) o.leavers++; });
+    var list = Object.keys(by).map(function (v) { var o = by[v]; ['netCur', 'netBase', 'costCur', 'costBase'].forEach(function (x) { o[x] = r2_(o[x]); }); o.size = Math.min(o.headCur || Infinity, o.headBase || Infinity); if (o.size === Infinity) o.size = 0; return o; });
+    if (!pay) { var before = list.length; list = foldSmallRows_(list, { headCur: 1, headBase: 1, netCur: 1, netBase: 1, costCur: 1, costBase: 1, joiners: 1, leavers: 1, size: 1 }, 'key', 'size', MIN, 'أخرى'); folded += Math.max(0, before - list.length); }
+    dims[k] = list.map(function (o) { o.change = r2_(o.netCur - o.netBase); return o; }).sort(function (a, b) { return b.netCur - a.netCur; });
+  });
+  var trend = []; for (var i = 11; i >= 0; i--) { var m = addMonths_(month, -i), pm = book.perMonth(m), hc = 0, net = 0, cost = 0;
+    Object.keys(pm).forEach(function (id) { if (!pass(book.dimsOf(emps[id] || { id: id }))) return; hc++; net += pm[id].net; cost += pm[id].companyCost; });
+    trend.push({ month: m, headcount: hc, net: pay || hc >= MIN ? r2_(net) : null, cost: pay || hc >= MIN ? r2_(cost) : null, none: !book.runIds(m).length }); }
+  audit_(me.id, pay ? 'salary_view' : 'cost_view', '', { varianceSummary: month, compare: cmp });
+  return { ok: true, month: month, months: months, compare: cmp, baseMonths: baseMonths, min: MIN, masked: !pay, folded: folded,
+    totals: { headcount: { cur: curN, base: baseN }, net: { cur: sum(rows, 'cur', 'net'), base: sum(rows, 'base', 'net') }, cost: { cur: sum(rows, 'cur', 'cost'), base: sum(rows, 'base', 'cost') } },
+    headBridge: { opening: baseN, joiners: joiners.length, leavers: leavers.length, closing: curN }, bridge: bridge, drivers: drivers, dims: dims, trend: trend };
+}
+
+
+// ======================================================================= leave financial clearance (2026-11-25)
+// مخالصة الإجازة (owner 2026-11-25). Before an employee goes on annual leave, payroll settles in one document: the salary of the
+// days worked this month up to the day before the leave, the salary of every leave day (paid in advance), and every addition or
+// deduction already entered for this month (bonus, reward, overtime, fines), with GOSI on all of it. End of service is NOT
+// touched: it is paid only after the last working day (final settlement). Art. 111: annual leave cannot be paid out instead of
+// being taken during employment, so the leave days paid are the days of this approved leave, at most the balance available.
+// Once approved, the regular runs leave out every day the clearance paid (calcSlip_ starts after the leave ends) and the
+// month's adjustments it carried are marked with its ref so no run pays them twice. Advance and loan instalments stay in the
+// regular runs. Two people: prepared by hr or payroll, approved by a payroll holder who did not prepare it; never one's own.
+function lcPublic_(c, emps) {
+  var e = emps[c.empId] || {}, q = parseJson_(c.quoteJson, {}) || {};
+  return { id: c.id, ref: c.ref, empId: c.empId, emp: { name: e.name || '', empNo: String(e.empNo || '') }, leaveRef: c.leaveRef, leaveId: c.leaveReqId, month: c.month,
+    leaveStart: String(c.leaveStart).slice(0, 10), leaveEnd: String(c.leaveEnd).slice(0, 10), leaveDays: Number(c.leaveDays) || 0, quote: q, gross: Number(c.gross) || 0,
+    deductions: Number(c.deductions) || 0, net: Number(c.net) || 0, status: c.status, preparedBy: emps[c.preparedBy] ? emps[c.preparedBy].name : '', preparedById: c.preparedBy,
+    approvedBy: emps[c.approvedBy] ? emps[c.approvedBy].name : '', approvedAt: c.approvedAt, paidOn: String(c.paidOn || '').slice(0, 10), paidRef: c.paidRef || '', note: c.note || '', createdAt: c.createdAt };
+}
+/** Clearances in force (approved or paid) per employee: the regular runs leave out the days they paid. */
+function lcCovered_() { var o = {}; readAll_(SHEETS.LCL).forEach(function (c) { if (c.status === 'approved' || c.status === 'paid') (o[c.empId] = o[c.empId] || []).push({ from: String(c.month) + '-01', to: String(c.leaveEnd).slice(0, 10), ref: c.ref }); }); return o; }
+/** Pay days of a calendar span, month by month on the 30-day basis the payslip uses (a whole month counts 30). */
+function lcPayDays_(a, b) {
+  var t = 0, m = a.slice(0, 7);
+  while (m <= b.slice(0, 7)) {
+    var f = maxDate_(a, m + '-01'), l = minDate_(b, monthLast_(m));
+    if (f <= l) t += f === m + '-01' && l === monthLast_(m) ? 30 : Math.min(30, daysBetween_(f, l) + 1);
+    m = addMonths_(m, 1);
+  }
+  return t;
+}
+/** The clearance for one approved annual leave, worked out fresh. */
+function lcQuote_(leave, me) {
+  var emp = findBy_(SHEETS.EMP, 'id', leave.empId); if (!emp) fail_('not_found');
+  var start = String(leave.fromDate).slice(0, 10), end = String(leave.toDate).slice(0, 10), month = start.slice(0, 7), dayBefore = addDays_(start, -1);
+  var reqs = readAll_(SHEETS.REQ).filter(function (r) { return r.empId === emp.id; });
+  var bal = annualBalance_(emp, dayBefore, reqs.filter(function (r) { return r.id !== leave.id; }), null), avail = Math.max(0, Number(bal.available) || 0);
+  var comp = compOn_(emp.id, start, readAll_(SHEETS.COMP)); if (!comp) fail_('no_package');
+  var locked = monthLocked_(emp.id, month), x = payrollCtx_(month, groupOf_(emp)), warnings = [];
+  // 1. the days worked this month before the leave: the payslip engine itself, ending the day before the leave
+  var out = { lines: [], warnings: [], info: {} };
+  if (!locked && start > month + '-01') {
+    var worked = calcSlip_(Object.assign({}, emp, { lastWorkingDay: dayBefore }), x);
+    if (worked) out = worked;
+  }
+  if (locked) warnings.push('month_locked_worked_paid');
+  out.lines = out.lines.filter(function (l) { return l.code !== 'advance' && l.code !== 'loan'; }); // instalments stay in the runs
+  // 2. the leave itself, paid in advance at the full wage (Art. 109); a locked month's leave days were already paid
+  var payFrom = locked ? addMonths_(month, 1) + '-01' : start, leavePayDays = payFrom <= end ? lcPayDays_(payFrom, end) : 0;
+  var calDays = daysBetween_(start, end) + 1;
+  if (Number(leave.days) > avail + 0.001) warnings.push('leave_over_balance');
+  var daily = comp.total / 30;
+  if (leavePayDays) out.lines.push({ kind: 'earning', code: 'leave_pay', days: leavePayDays, label: start + ' → ' + end, amount: r2_(leavePayDays * daily) });
+  // GOSI on the leave days too (the runs will not see those days); the same wage, cap and rate as the payslip
+  var p = x.priv[emp.id] || {}, saudi = bool_(emp.isSaudi), rates = gosiRates_(saudi, p.gosiCohort, month);
+  var gWage = Number(p.gosiWage) || (comp.basic + comp.housing), gBase = Math.min(GOSI_MAX, Math.max(saudi ? GOSI_MIN : 0, gWage));
+  if (rates.emp && leavePayDays) {
+    var g = r2_(gBase * leavePayDays / 30 * rates.emp / 100), gl = out.lines.filter(function (l) { return l.code === 'gosi'; })[0];
+    if (gl) gl.amount = r2_(gl.amount + g); else out.lines.push({ kind: 'deduction', code: 'gosi', rate: rates.emp, amount: g, statutory: true });
+  }
+  out.gosiEmployer = r2_((out.gosiEmployer || 0) + gBase * leavePayDays / 30 * rates.er / 100);
+  out.lines = out.lines.filter(function (l) { return Number(l.amount) > 0; });
+  out = finish_(out);
+  var adjRefs = x.adjs.filter(function (a) { return a.empId === emp.id; }).map(function (a) { return a.ref; });
+  return { empId: emp.id, leaveId: leave.id, leaveRef: leave.ref, month: month, leaveStart: start, leaveEnd: end, calendarDays: calDays, leaveDays: Number(leave.days) || calDays,
+    leavePayDays: leavePayDays, balanceBefore: r2_(avail), balanceAfter: r2_(avail - (Number(leave.days) || 0)), wage: r2_(comp.total), workedDays: locked ? 0 : out.info.paidDays || 0, monthLocked: locked,
+    lines: out.lines, gross: out.gross, deductions: out.deductions, net: out.net, gosiEmployer: out.gosiEmployer, eos: 'untouched', adjustments: adjRefs,
+    warnings: warnings.concat(out.warnings || []).filter(function (w, i, a) { return a.indexOf(w) === i; }) };
+}
+function lcLeave_(id) {
+  var r = findBy_(SHEETS.REQ, 'id', String(id || ''));
+  if (!r || r.type !== 'leave' || r.subtype !== 'annual') fail_('not_found');
+  if (r.status !== 'approved') fail_('leave_not_approved');
+  return r;
+}
+function api_leaveClearanceQuote(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var leave = lcLeave_(req.leaveId), emp = findBy_(SHEETS.EMP, 'id', leave.empId);
+  if (!emp || !payGroupAccess_(me, groupOf_(emp))) fail_('forbidden');
+  var q = lcQuote_(leave, me);
+  audit_(me.id, 'salary_view', leave.empId, { leaveClearance: leave.ref });
+  return { ok: true, quote: q };
+}
+/** Prepare (or refresh a draft of) the clearance for one approved annual leave. */
+function api_leaveClearanceSave(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  return withLock_(function () {
+    var leave = lcLeave_(req.leaveId), emp = findBy_(SHEETS.EMP, 'id', leave.empId);
+    if (leave.empId === me.id) fail_('cannot_change_own_salary');
+    if (!emp || !payGroupAccess_(me, groupOf_(emp))) fail_('forbidden');
+    var rows = readAll_(SHEETS.LCL), cur = rows.filter(function (c) { return c.leaveReqId === leave.id && c.status !== 'cancelled'; })[0] || null;
+    if (cur && cur.status !== 'draft') fail_('already_exists');
+    var q = lcQuote_(leave, me), now = new Date().toISOString();
+    var row = cur || { id: newId_('C'), ref: nextRef_('leaveClearance', refsOf_(SHEETS.LCL)), empId: emp.id, leaveReqId: leave.id, createdAt: now, approvedBy: '', approvedAt: '', paidOn: '', paidRef: '', paidBy: '' };
+    Object.assign(row, { leaveRef: leave.ref, month: q.month, leaveStart: q.leaveStart, leaveEnd: q.leaveEnd, leaveDays: q.leaveDays, quoteJson: JSON.stringify(q), gross: q.gross, deductions: q.deductions,
+      net: q.net, status: 'draft', preparedBy: me.id, preparedAt: now, note: str_(req.note, 300), updatedAt: now });
+    if (cur) update_(SHEETS.LCL, row); else append_(SHEETS.LCL, row);
+    audit_(me.id, 'leave_clearance_prepare', emp.id, { ref: row.ref, leave: leave.ref, net: q.net });
+    return { ok: true, clearance: lcPublic_(row, fsEmps_()) };
+  });
+}
+/** approve (a payroll holder who did not prepare it; refreshed figures must still match), paid (bank reference), cancel. */
+function api_leaveClearanceStep(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  return withLock_(function () {
+    var c = findBy_(SHEETS.LCL, 'id', String(req.id || '')); if (!c) fail_('not_found');
+    var emp = findBy_(SHEETS.EMP, 'id', c.empId); if (!emp || !payGroupAccess_(me, groupOf_(emp))) fail_('forbidden');
+    if (c.empId === me.id) fail_('cannot_change_own_salary');
+    var now = new Date().toISOString(), op = String(req.op || '');
+    if (op === 'approve') {
+      if (!canApprovePayroll_(me)) fail_('forbidden');
+      if (c.status !== 'draft') fail_('not_found');
+      if (c.preparedBy === me.id) fail_('second_approver_required');
+      var q = lcQuote_(lcLeave_(c.leaveReqId), me);
+      if (Math.abs(q.net - Number(c.net)) > 0.005 || Math.abs(q.gross - Number(c.gross)) > 0.005) fail_('clearance_changed'); // prepare it again first
+      if (monthLocked_(c.empId, c.month) && !q.monthLocked) fail_('month_locked');
+      // the month's adjustments it pays: marked so no run pays them again
+      var mark = {}; q.adjustments.forEach(function (r) { mark[r] = 1; });
+      var adjs = readAll_(SHEETS.ADJ).filter(function (a) { return mark[a.ref] && a.empId === c.empId && !a.clearanceRef; });
+      adjs.forEach(function (a) { a.clearanceRef = c.ref; });
+      if (adjs.length) updateMany_(SHEETS.ADJ, adjs);
+      c.status = 'approved'; c.approvedBy = me.id; c.approvedAt = now;
+    } else if (op === 'paid') {
+      if (!canApprovePayroll_(me)) fail_('forbidden');
+      if (c.status !== 'approved') fail_('not_found');
+      c.status = 'paid'; c.paidOn = isoDate_(req.paidOn) || today_(); c.paidRef = str_(req.paidRef, 80); c.paidBy = me.id;
+      if (!c.paidRef) fail_('missing_fields');
+    } else if (op === 'cancel') {
+      if (c.status === 'paid' || c.status === 'cancelled') fail_('not_found');
+      if (c.status === 'approved') { // its adjustments go back to the regular run
+        var back = readAll_(SHEETS.ADJ).filter(function (a) { return a.clearanceRef === c.ref; });
+        back.forEach(function (a) { a.clearanceRef = ''; }); if (back.length) updateMany_(SHEETS.ADJ, back);
+        if (readAll_(SHEETS.SLIP).some(function (s) { return s.empId === c.empId && s.status === 'locked' && String(s.month) >= c.month && String(s.month) <= String(c.leaveEnd).slice(0, 7); })) fail_('month_locked');
+      }
+      if (!str_(req.note, 300)) fail_('note_required');
+      c.status = 'cancelled'; c.note = str_(req.note, 300);
+    } else fail_('bad_value');
+    c.updatedAt = now;
+    update_(SHEETS.LCL, c);
+    audit_(me.id, 'leave_clearance_' + op, c.empId, { ref: c.ref, net: Number(c.net) });
+    return { ok: true, clearance: lcPublic_(c, fsEmps_()) };
+  });
+}
+/** Approved annual leaves starting from last month on (without a clearance, or with one), and every clearance. Read only. */
+function api_leaveClearanceList(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var emps = fsEmps_(), groups = payGroups_(), from = addMonths_(today_().slice(0, 7), -1) + '-01';
+  var mine = function (id) { var e = emps[id]; return e && payGroupAccess_(me, groupOf_(e, groups), groups); };
+  var cl = readAll_(SHEETS.LCL).filter(function (c) { return mine(c.empId); }), byLeave = {};
+  cl.forEach(function (c) { if (c.status !== 'cancelled') byLeave[c.leaveReqId] = c; });
+  var leaves = readAll_(SHEETS.REQ).filter(function (r) { return r.type === 'leave' && r.subtype === 'annual' && r.status === 'approved' && String(r.fromDate).slice(0, 10) >= from && mine(r.empId); })
+    .sort(function (a, b) { return String(a.fromDate).localeCompare(String(b.fromDate)); })
+    .map(function (r) { var e = emps[r.empId] || {}, c = byLeave[r.id]; return { id: r.id, ref: r.ref, empId: r.empId, name: e.name || '', empNo: String(e.empNo || ''), from: String(r.fromDate).slice(0, 10), to: String(r.toDate).slice(0, 10), days: Number(r.days) || 0,
+      clearance: c ? { id: c.id, ref: c.ref, status: c.status, net: Number(c.net) || 0 } : null }; });
+  return { ok: true, leaves: leaves, rows: cl.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).map(function (c) { return lcPublic_(c, emps); }), me: me.id, canApprove: canApprovePayroll_(me) };
 }
