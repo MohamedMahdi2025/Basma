@@ -131,7 +131,7 @@ var css = '' +
 '.db-hb .tr{height:14px;background:var(--wash);border-radius:4px;position:relative;overflow:hidden}' +
 '.db-hb .tr i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--s1);border-radius:4px}' +
 '.db-hb .tr i.gray{background:var(--axis)}.db-hb b{font-weight:500;font-variant-numeric:tabular-nums;min-width:52px;text-align:end}' +
-'.db-hb .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+'.db-hb .nm{white-space:normal;overflow-wrap:anywhere;line-height:1.35}' +
 '.db-stack{display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px;background:var(--card)}' +
 '.db-stack i{display:block;height:100%}.db-stack i:first-child{background:var(--s1)}.db-stack i:last-child{background:var(--s3)}' +
 '.db-meter{position:relative;height:18px;background:var(--wash);border-radius:6px;margin:14px 0 6px}' +
