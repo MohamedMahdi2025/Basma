@@ -624,3 +624,26 @@ package changes, additions (each needing a document), deductions, review against
   `approveWizard`. The run page hides "approve" until the eight steps are done.
 - Tests: tests/payroll.js "Preparation wizard". tests/harness.js marks the steps confirmed by the preparer for older tests
   that approve directly (`noAutoPrep: true` turns that off).
+
+## Redesign phases 2-4 and readability (2026-11-30; study docs/research/2026-11-17-system-redesign-rea.md)
+
+Phases 0 and 1 shipped earlier (267e0de, eda5956; `newNav` is on by default since the owner's 2026-11-18 call). This pass is
+client-only (no backend change, so nothing to send to Railway). Tests: tests/redesign.js.
+- **Today (§5.3):** company roles see their own day first and the company block below it (`#hmCoBody`); the Company / Me toggle is
+  gone. The wisdom and "on this day" card is off until the person turns it on (`store('hmDaily')`, link at the foot of Today).
+  Pinned shortcuts: "Pin shortcuts" on Today picks up to 6 from `SHORTCUTS` (only pages the person may open), stored per
+  organisation and person (`scKey()`), on this device only.
+- **Trust (§5.4):** cancelling a request from the list needs a second tap; each payslip deduction (absence, late, unpaid, sick,
+  fine, GOSI) has a "Why?" with the rule, a link to the attendance days and an objection path (`whyHtml` in payroll.js; hidden in
+  print). Receipt, explained refusal, connection status and bulk-approve confirmation already existed.
+- **Arabic-first (§5.5):** avatar menu > digits switches Arabic-Indic / Latin for this person (`store('digits')`, `arabDigits()`,
+  `LOCALE()`, and a text observer `digitWatch()` that skips inputs, code and anything `dir="ltr"`, so IDs and IBANs stay Latin).
+  A per-organisation default needs a settings key in the backend (Railway) and is not done. Arabic line height 1.65 / 1.7,
+  no letter-spacing on Arabic, `.num` and `bdi` isolated. Hijri was already on every printed document (doc.js `dates`).
+- **Readability (owner: "black fonts can't display"):** dark appearance puts dark ink on the light dark-mode brand (primary
+  buttons), darkens the fixed light tints of older modules (`.mcal`, `.tbl th`, `.lvg-day`, `.pf-stages`), and keeps table heads
+  and footers in ink. Under it, `contrastGuard()` (index.html, after each render, 350 ms debounce) switches any text below 3:1
+  against its real background to ink or white. It is a safety net for logo palettes and inline styles; fix the CSS when it fires.
+  Preview check: `/pvtoken/E2001` (any seeded id) gives a session for that person; the sweep script audited every page of
+  employee, manager, HR+payroll and admin at 1440 and 375 px in light and dark.
+- **Phase 5 (one design layer) is not started:** 17 design layers, about 230k characters of CSS, 944 `!important`.

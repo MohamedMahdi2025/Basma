@@ -44,7 +44,7 @@ Object.assign(T.en, { inTitle:'Smart insights for you', inLead:'Notes from your 
   inSlip:'Your {m} payslip is ready: net {v}.', inSlipGo:'View payslip', inToday:'today', inDays1:'1 day', inDays:'{n} days', inHm:'{h}:{m}' });
 
 Object.assign(T.ar, {
-  hmMorning:'صباح الخير', hmEvening:'مساء الخير', hmCompany:'الشركة', hmMine:'أنا', hmToday:'الحضور اليوم', hmTodaySentence:'{p} من {e} بدأوا يومهم. {l} متأخرون و{v} في إجازة.',
+  hmMorning:'صباح الخير', hmEvening:'مساء الخير', hmCompany:'الشركة', hmDailyOn:'إظهار حكمة اليوم وحدث في مثل هذا اليوم', hmDailyOff:'إخفاء حكمة اليوم', hmMine:'أنا', hmToday:'الحضور اليوم', hmTodaySentence:'{p} من {e} بدأوا يومهم. {l} متأخرون و{v} في إجازة.',
   hmHeadcount:'الموظفون النشطون', hmSaudi:'التوطين المرجح', hmPayroll:'آخر مسير', hmOpenReq:'طلبات مفتوحة', hmDecide:'يحتاج قرارك', hmAllTasks:'كل المهام', hmNothing:'لا شيء ينتظر قرارك الآن.',
   hmDeadlines:'مواعيد نظامية', hmCalendar:'التقويم', hmDeadLead:'الأقرب موعدا أولا', hmNoDeadlines:'لا مواعيد قريبة.', hmDepts:'الحضور حسب الإدارة اليوم', hmMove:'حركة القوى العاملة',
   hmMoveLead:'المنضمون والمغادرون كل شهر', hmJoin:'انضموا', hmLeft:'غادروا', hmShift:'دوامك اليوم', hmIn:'سجلت حضورك', hmOut:'سجلت انصرافك', hmNotYet:'لم تسجل حضورك بعد',
@@ -59,7 +59,7 @@ Object.assign(T.ar, {
   hmPerYear:'سنويا', hmBasis14:'الخط الصغير: آخر 14 يوم عمل', hmLateMin:'دقائق التأخير', hmBasisYday:'الأسهم مقارنة بأمس', hmBasisRun:'الأسهم مقارنة بالمسير السابق', hmBasisSame:'الأسهم مقارنة بنفس الأيام من الشهر الماضي'
 });
 Object.assign(T.en, {
-  hmMorning:'Good morning', hmEvening:'Good evening', hmCompany:'Company', hmMine:'Me', hmToday:'Attendance today', hmTodaySentence:'{p} of {e} have started their day. {l} late and {v} on leave.',
+  hmMorning:'Good morning', hmEvening:'Good evening', hmCompany:'Company', hmDailyOn:'Show the daily wisdom and on this day', hmDailyOff:'Hide the daily wisdom', hmMine:'Me', hmToday:'Attendance today', hmTodaySentence:'{p} of {e} have started their day. {l} late and {v} on leave.',
   hmHeadcount:'Active employees', hmSaudi:'Weighted Saudization', hmPayroll:'Last payroll', hmOpenReq:'Open requests', hmDecide:'Waiting for your decision', hmAllTasks:'All tasks', hmNothing:'Nothing is waiting for you.',
   hmDeadlines:'Legal deadlines', hmCalendar:'Calendar', hmDeadLead:'Soonest first', hmNoDeadlines:'Nothing due soon.', hmDepts:'Attendance by department today', hmMove:'Workforce movement',
   hmMoveLead:'Joiners and leavers each month', hmJoin:'Joined', hmLeft:'Left', hmShift:'Your hours today', hmIn:'Checked in', hmOut:'Checked out', hmNotYet:'Not checked in yet',
@@ -343,25 +343,23 @@ function dailyHtml(){ return '<section class="hm-daily" aria-label="' + esc(t('h
   '.hm-otd a{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;font-weight:600;color:var(--brand,#2F5D8C);text-decoration:none}.hm-otd a:hover{text-decoration:underline}' +
   '.hm-daily [hidden]{display:none!important}' +
   '.hm-miss{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--red,#B3261E) 8%,transparent);color:var(--ink,#14202F);font-size:14px}.hm-miss span{flex:1}' +
+  '.hm-co{display:flex;flex-direction:column;gap:16px}.hm-coh{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:18px;font-weight:600;color:var(--ink,#14202F)}' +
+  '.hm-dailyt{margin:0;text-align:center}.hm-dailyt .lnk{background:none;border:0;padding:8px;font:inherit;font-size:13px;color:var(--ink-2,#3A4A40);cursor:pointer;text-decoration:underline;text-underline-offset:3px}' +
   '@media (max-width:760px){.hm-daily{grid-template-columns:1fr}.hm-wis blockquote{font-size:17px}}';
   document.head.appendChild(st); })();
 function render(main){
-  var company = companyRole(), scope = company ? (S.homeScope || 'company') : 'mine';
+  // redesign §5.3: company roles open on their own day first, the company block below (the Company / Me toggle is gone);
+  // the daily wisdom and "on this day" are an optional widget, off until the person turns it on (stored on this device)
+  var company = companyRole(), daily = store('hmDaily') === '1';
   var h = new Date(Date.now() + 180 * 60000).getUTCHours();
-  main.innerHTML = '<div class="page v2 hm-page"><header class="v3-hero hm-banner"><span class="v3-hero-ic">' + ph(h < 12 ? 'sun-horizon' : h < 17 ? 'sun' : 'moon-stars', 'duotone') + '</span><div><h1>' + greet() + '</h1><p>' + dateLine() + '</p></div>' +
-    '<div class="v3-hero-stats">' + (company ? '<div class="hm-scope" role="group"><button type="button" data-sc="company" aria-pressed="' + (scope === 'company') + '">' + ph('buildings', 'duotone') + t('hmCompany') + '</button><button type="button" data-sc="mine" aria-pressed="' + (scope === 'mine') + '">' + ph('user', 'duotone') + t('hmMine') + '</button></div>' : '') + '</div></header>' +
-    quickRow() + '<div id="hmBody"></div>' + dailyHtml() + '</div>';
-  loadOnThisDay($('#hmOtd', main));
+  main.innerHTML = '<div class="page v2 hm-page"><header class="v3-hero hm-banner"><span class="v3-hero-ic">' + ph(h < 12 ? 'sun-horizon' : h < 17 ? 'sun' : 'moon-stars', 'duotone') + '</span><div><h1>' + greet() + '</h1><p>' + dateLine() + '</p></div><div class="v3-hero-stats"></div></header>' +
+    quickRow() + '<div id="hmBody"></div>' + (company ? '<section class="hm-co" aria-labelledby="hmCoH"><h2 class="hm-coh" id="hmCoH">' + ph('buildings') + t('hmCompany') + '</h2><div id="hmCoBody"></div></section>' : '') +
+    (daily ? dailyHtml() : '') + '<p class="hm-dailyt"><button type="button" class="lnk" id="hmDailyT">' + t(daily ? 'hmDailyOff' : 'hmDailyOn') + '</button></p></div>';
+  if (daily) loadOnThisDay($('#hmOtd', main));
+  $('#hmDailyT', main).onclick = function(){ store('hmDaily', daily ? null : '1'); var y = window.scrollY; render(main); if (S.nav2 && typeof todayBand === 'function') todayBand(main); window.scrollTo(0, y); };
   $$('[data-qk]', main).forEach(function(b){ b.onclick = function(){ var p = b.dataset.qk.split(':'); goArea(p[0], p[1]); }; });
-  $$('[data-sc]', main).forEach(function(b){ b.onclick = function(){
-    if (S.homeScope === b.dataset.sc || (!S.homeScope && b.dataset.sc === 'company')) return;
-    S.homeScope = b.dataset.sc; $$('[data-sc]', main).forEach(function(x){ x.setAttribute('aria-pressed', String(x === b)); });
-    var body = $('#hmBody', main); body.classList.remove('mo-sub'); void body.offsetWidth;
-    if (!moReduced()) { body.classList.add('mo-sub'); body.style.setProperty('--mo-dir', String((b.dataset.sc === 'mine' ? 1 : -1) * (S.lang === 'ar' ? -1 : 1))); }
-    if (b.dataset.sc === 'company') companyHome(body); else myHome(body);
-  }; });
-  var body = $('#hmBody', main);
-  if (scope === 'company') companyHome(body); else myHome(body);
+  myHome($('#hmBody', main));
+  if (company) companyHome($('#hmCoBody', main));
   if (window.welcomeCard) welcomeCard(main);
 }
 

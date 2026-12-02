@@ -189,7 +189,10 @@ function wireList(el, rows, file, reload){
     var open = function(){ goArea('requests', 'view', r.dataset.rq); };
     r.setAttribute('role', 'link'); r.onclick = open; r.onkeydown = function(e){ if (e.key === 'Enter') open(); };
   });
-  $$('[data-cancel]', el).forEach(function(b){ b.onclick = function(){ b.disabled = true; api('requestCancel', { id: b.dataset.cancel }).then(function(r){ if (!r.ok) { b.disabled = false; return toast(errText(r.error)); } toast(t('rqCancelled')); reload(); }); }; });
+  // cancelling a request needs a second tap within 4 s (redesign §5.4: a reviewer lost annual leave twice to a one-tap cancel)
+  $$('[data-cancel]', el).forEach(function(b){ b.onclick = function(){
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.dataset.old = b.innerHTML; b.innerHTML = ph('warning') + t('rqWithdrawSure'); setTimeout(function(){ if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.innerHTML = b.dataset.old; } }, 4000); return; }
+    b.disabled = true; api('requestCancel', { id: b.dataset.cancel }).then(function(r){ if (!r.ok) { b.disabled = false; return toast(errText(r.error)); } toast(t('rqCancelled')); reload(); }); }; });
   $$('[data-print]', el).forEach(function(b){ b.onclick = function(){ printLetter(rows.filter(function(x){ return x.id === b.dataset.print; })[0], file); }; });
 }
 

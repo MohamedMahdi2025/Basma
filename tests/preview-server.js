@@ -124,6 +124,8 @@ http.createServer((req, res) => {
     return;
   }
   if (req.method === 'GET' && req.url === '/pvtoken') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ token: PV.token || '' })); return; }
+  // /pvtoken/E2001: a password session for any seeded person, so every role can be looked at in the preview
+  if (req.method === 'GET' && /^\/pvtoken\/E\d+$/.test(req.url)) { const e = B.ctx.readAll_('employees').find(x => x.id === req.url.slice(9)); res.writeHead(e ? 200 : 404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(e ? { token: B.ctx.issueToken_(e, 'pw'), empNo: e.empNo } : {})); return; }
   if (req.method === 'POST' && req.url === '/api') {
     let body = '';
     req.on('data', c => (body += c));
