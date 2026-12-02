@@ -2610,6 +2610,33 @@ html body.v2-on.v2-on.v2-on.v2-on .v2-main table :is(td,th){padding-top:12px!imp
 html body.v2-on.v2-on.v2-on.v2-on .v2-main :is(.vs-tbl,.vs-wrap table,.tb-dense,.compact) :is(td,th){padding-top:8px!important;padding-bottom:8px!important}
 html body.v2-on.v2-on.v2-on.v2-on .v2-main table th{font-size:12px;font-weight:600;color:var(--ink-2,#4A4F48)}
 html body.v2-on.v2-on.v2-on.v2-on .v2-main .chip{padding-top:4px!important;padding-bottom:4px!important;line-height:16px}
+/* not like Excel cells (owner): tables without grid lines, the variance heat map as soft tiles, selects as wells */
+html body.v2-on.v2-on.v2-on.v2-on .pg-head{position:relative!important;top:auto!important;z-index:1!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table{border-collapse:separate!important;border-spacing:0!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table :is(td,th){border-left:0!important;border-right:0!important;border-top:0!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table td{border-bottom:1px solid color-mix(in srgb,var(--line,#E5E7E3) 70%,transparent)!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table tbody tr:last-child td{border-bottom:0!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table thead th{background:var(--card,#fff)!important;border-bottom:1px solid var(--line,#E5E7E3)!important;text-transform:none;letter-spacing:0}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table tbody tr:hover td{background-color:color-mix(in srgb,var(--brand) 4%,transparent)}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main table tfoot td{font-weight:700;border-top:1px solid var(--line,#E5E7E3)!important;background:var(--paper,#F6F7F5)!important}
+html body.v2-on.v2-on.v2-on.v2-on :is(.vs-wrap,.tblwrap){border:1px solid var(--line,#E5E7E3);border-radius:16px!important;background:var(--card,#fff)}
+html body.v2-on.v2-on.v2-on.v2-on .vs-tbl.vs-heat{border-spacing:4px!important}
+html body.v2-on.v2-on.v2-on.v2-on .vs-tbl.vs-heat td{border:0!important;border-radius:8px!important}
+html body.v2-on.v2-on.v2-on.v2-on .vs-tbl.vs-heat thead th{border:0!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main select{height:40px!important;border-radius:12px!important;border:1px solid transparent!important;background-color:var(--well,#F1F3EF)!important;padding-inline:12px 32px!important;font-size:14px!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main select:hover{border-color:var(--line,#E5E7E3)!important}
+html body.v2-on.v2-on.v2-on.v2-on .v2-main select:focus{outline:0;border-color:var(--brand)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)!important}
+/* charts: light trend fills in the brand colour on every tile (the heavy grey blocks), white on the dark lead tile */
+html body.v2-on.v2-on.v2-on.v2-on .db-spark .a{fill:color-mix(in srgb,var(--brand) 8%,transparent)!important}
+html body.v2-on.v2-on.v2-on.v2-on .db-spark .l{stroke:var(--brand)!important;stroke-width:2px!important}
+html body.v2-on.v2-on.v2-on.v2-on .db-spark.warm .a{fill:color-mix(in srgb,#C98500 10%,transparent)!important}
+html body.v2-on.v2-on.v2-on.v2-on .db-spark.warm .l{stroke:#C98500!important}
+html body.v2-on.v2-on.v2-on.v2-on .db-tile.lead .db-spark .a{fill:rgba(255,255,255,.14)!important}
+html body.v2-on.v2-on.v2-on.v2-on .db-tile.lead .db-spark .l{stroke:#fff!important}
+html body.v2-on.v2-on.v2-on.v2-on .db-tile.lead .db-tf{background:none!important}
+html body.v2-on.v2-on.v2-on.v2-on .db-tf{background:none!important;border:0!important;border-radius:8px}
+html body.v2-on.v2-on.v2-on.v2-on .db-card :is(.db-ch,.db-chart) svg text{font-size:11px;fill:var(--ink-3,#6B7068)}
+html body.v2-on.v2-on.v2-on.v2-on .db-card :is(.db-ch,.db-chart) svg line{stroke:color-mix(in srgb,var(--line,#E5E7E3) 80%,transparent)}
 @media (max-width:900px){
   html body.v2-on.v2-on.v2-on.v2-on .v2-top{height:56px!important;min-height:calc(56px + env(safe-area-inset-top))!important;padding:env(safe-area-inset-top) 16px 0!important}
   html body.v2-on.v2-on.v2-on.v2-on .pg-head{margin:-16px -16px 16px!important;padding:16px 16px 0!important}
