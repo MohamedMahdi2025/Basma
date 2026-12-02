@@ -147,7 +147,7 @@ function whyHtml(l){
   var w = l.kind === 'deduction' && WHY[l.code]; if (!w) return '';
   return '<details class="ps-why"><summary>' + ph('info') + t('psWhy') + '</summary><p>' + t(w[0]) + '</p><p class="ps-why-go">' +
     (l.code === 'absence' || l.code === 'late' ? '<a href="#time/history">' + ph('calendar-check') + t('psWhyRows') + '</a>' : '') +
-    (w[1] ? '<a href="#requests/new/' + (l.code === 'fine' ? 'data' : 'correction') + '">' + ph('chat-circle-text') + t('psWhyAppeal') + '</a>' : '') + '</p></details>';
+    (w[1] ? '<a href="#requests/new/' + (l.code === 'fine' ? 'data' : 'correction') + '">' + ph('chat-text') + t('psWhyAppeal') + '</a>' : '') + '</p></details>';
 }
 /** The payslip on screen: net pay up top with the amount in words, earnings beside deductions, then what the month cost the company. */
 function slipHtml(s){
