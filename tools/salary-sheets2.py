@@ -1,4 +1,4 @@
-"""Parse a full year of the company's approved payroll workbooks (Jan..Oct 2026 layouts) into one JSON for the importer.
+"""Parse a full year of the company's approved payroll workbooks (Jan..Nov 2026 layouts) into one JSON for the importer.
 
     python -I tools/salary-sheets2.py <folder> <output.json>
 
@@ -23,6 +23,7 @@ MONTH_FILES = [  # (month, file glob, [tabs], header row)
     ('2026-08', 'Payroll_Aug_2026*.xlsx', ['Sheet4'], 1),
     ('2026-09', 'Payroll_Sep_2026*.xlsx', ['Sep'], 1),
     ('2026-10', '*أكتوبر 2026*.xlsx', ['تفاصيل الرواتب'], 7),
+    ('2026-11', 'Payroll_Nov_2026*.xlsx', ['Nov'], 1),
 ]
 # key -> list of regexes tried in order against the lower-cased header text
 KEYS = [
