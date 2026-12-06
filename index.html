@@ -5081,6 +5081,7 @@ function areaFromHash(){
   S.sub = S.sub || {};
   if (h[0] === 'history') S.sub.time = 'history'; else if (h[0] === 'admin') S.sub.time = 'board'; else if (h[1]) S.sub[a] = h[1];
   S.subArg = h[2] ? decodeURIComponent(h[2]) : '';
+  S.deepHash = location.hash; // modules that keep their own record in the address (payroll run) read it once they load
   return areaOf(a) ? a : 'home';
 }
 /** PIN as the default sign-in (2026-10-19): someone signed in with a password or an older Face ID device is offered, once a
@@ -5367,8 +5368,8 @@ Object.assign(T.ar, {
   coNameAr:'اسم الشركة بالعربية', coNameEn:'اسم الشركة بالإنجليزية', coShortAr:'الاسم المختصر بالعربية', coShortEn:'الاسم المختصر بالإنجليزية',
   coUnn:'الرقم الوطني الموحد للمنشأة (10 أرقام يبدأ بـ 7)', coCr:'رقم السجل التجاري (10 أرقام)', coVat:'الرقم الضريبي (15 رقما)', coAddrAr:'العنوان بالعربية', coAddrEn:'العنوان بالإنجليزية',
   v2Theme:'المظهر', thLight:'فاتح', thDark:'داكن', thSystem:'حسب الجهاز',
-  v2Print:'طباعة', v2Excel:'تصدير إلى Excel', v2NoTable:'لا توجد جداول أو قوائم في هذه الصفحة لتصديرها.', v2PrintedBy:'طبعه', v2PrintedAt:'التاريخ',
-  v2Sheets:'عدد الأوراق', v2Exported:'نزل ملف Excel', v2XlNote:'كل جدول في الصفحة في ورقة مستقلة. الإجماليات تتبع المرشحات المطبقة في Excel.',
+  v2Print:'طباعة', v2Excel:'نسخة من هذه الشاشة (Excel)', v2XlCopy:'نسخة من الشاشة، ليست تقريرًا رسميًا. التقرير الموثق بالبصمة من مركز التقارير.', v2NoTable:'لا توجد جداول أو قوائم في هذه الصفحة لتصديرها.', v2PrintedBy:'طبعه', v2PrintedAt:'التاريخ',
+  v2Sheets:'عدد الأوراق', v2XlKind:'نوع الملف', v2Exported:'نزل ملف Excel', v2XlNote:'كل جدول في الصفحة في ورقة مستقلة. الإجماليات تتبع المرشحات المطبقة في Excel.',
   e_rate_limited:'طلبات كثيرة في وقت قصير، حاول بعد قليل.', e_bad_setting:'قيمة غير صحيحة في الإعداد: {key}.', e_cannot_change_own_roles:'لا يمكنك منح صلاحياتك الإضافية أو سحبها بنفسك؛ يغيّرها مسؤول نظام آخر.',
   e_gender_required:'سجّل جنس الموظف في ملفه أولا، فهذه الإجازة مرتبطة بالجنس.', e_cycle_closed:'دورة التقييم مغلقة ولا يمكن تغيير مرحلتها.',
   e_ref_exhausted:'تعذر إصدار رقم مرجعي جديد. أبلغ مسؤول النظام.', e_already_setup:'النظام مهيأ مسبقا؛ ادخل بحسابك.', e_bad_request:'طلب غير صحيح. حدّث الصفحة وأعد المحاولة.',
@@ -5420,8 +5421,8 @@ Object.assign(T.en, {
   coNameAr:'Company name in Arabic', coNameEn:'Company name in English', coShortAr:'Short name in Arabic', coShortEn:'Short name in English',
   coUnn:'Unified national number (10 digits, starts with 7)', coCr:'Commercial registration (10 digits)', coVat:'VAT number (15 digits)', coAddrAr:'Address in Arabic', coAddrEn:'Address in English',
   v2Theme:'Appearance', thLight:'Light', thDark:'Dark', thSystem:'Device',
-  v2Print:'Print', v2Excel:'Export to Excel', v2NoTable:'This page has no table or list to export.', v2PrintedBy:'Printed by', v2PrintedAt:'Date',
-  v2Sheets:'Sheets', v2Exported:'Excel file downloaded', v2XlNote:'Each table on the page is its own sheet. Totals follow the filters you apply in Excel.',
+  v2Print:'Print', v2Excel:'Copy of this screen (Excel)', v2XlCopy:'Copy of this screen, not an official report. Fingerprinted reports come from the reports centre.', v2NoTable:'This page has no table or list to export.', v2PrintedBy:'Printed by', v2PrintedAt:'Date',
+  v2Sheets:'Sheets', v2XlKind:'File type', v2Exported:'Excel file downloaded', v2XlNote:'Each table on the page is its own sheet. Totals follow the filters you apply in Excel.',
   e_rate_limited:'Too many requests in a short time, try again shortly.', e_bad_setting:'Invalid value for the setting: {key}.', e_cannot_change_own_roles:'You cannot grant or remove your own extra roles; another administrator must do it.',
   e_gender_required:"Record the employee's gender in their file first; this leave depends on it.", e_cycle_closed:'This review cycle is closed; its stage cannot change.',
   e_ref_exhausted:'Could not issue a new reference number. Tell the administrator.', e_already_setup:'The system is already set up; sign in instead.', e_bad_request:'Invalid request. Refresh the page and try again.',
@@ -6412,8 +6413,8 @@ function exportView(){
     var sheets = XL.sheetsFrom(root, en, title);
     if (!sheets.length) { toast(t('v2NoTable')); return; }
     return XL.download({ fileName: title + ' ' + riyadhToday(), title: title, lang: en ? 'en' : 'ar', company: coName(), when: nowLine(), by: S.me.name, logo: logoInk(),
-      meta: [[t('v2PrintedBy'), S.me.name + ' (' + S.me.empNo + ')'], [t('v2PrintedAt'), nowLine()], [t('v2Sheets'), sheets.length]], sheets: sheets,
-      footnote: t('v2XlNote') }).then(function(){ toast(t('v2Exported')); });
+      meta: [[t('v2PrintedBy'), S.me.name + ' (' + S.me.empNo + ')'], [t('v2PrintedAt'), nowLine()], [t('v2Sheets'), sheets.length], [t('v2XlKind'), t('v2XlCopy')]], sheets: sheets,
+      footnote: t('v2XlCopy') + ' ' + t('v2XlNote') }).then(function(){ toast(t('v2Exported')); });
   }).catch(function(){ toast(t('e_network')); });
 }
 

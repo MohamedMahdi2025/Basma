@@ -614,7 +614,19 @@ function pzCss(){
 var xlsxP = null;
 function xlsx(){ if (window.XLSX) return Promise.resolve(); if (xlsxP) return xlsxP; xlsxP = new Promise(function(res, rej){ var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sri(sc, sc.src); sc.onload = res; sc.onerror = function(){ xlsxP = null; rej(); }; document.head.appendChild(sc); }); return xlsxP; }
 
+/** A run has its own address, #area/sub/<runId> (gap review 2026-12-06): a reload keeps it open and the second approver
+ *  can be sent the link. The id is read once from the address the app was opened with; the server still checks access. */
+function runFromLink(){
+  var m = String(S.deepHash || '').match(/^#([\w-]+)\/([\w-]+)\/(P[\w-]{2,40})$/); S.deepHash = '';
+  return m && m[1] === S.tab && m[2] === (S.sub && S.sub[S.tab]) ? m[3] : '';
+}
+function runHash(id){
+  if (!S.tab || !S.sub || !S.sub[S.tab]) return;
+  try { history.replaceState(history.state, '', '#' + S.tab + '/' + S.sub[S.tab] + (id ? '/' + encodeURIComponent(id) : '')); } catch (e) {}
+}
 function section(body){
+  if (!S.prRun) S.prRun = runFromLink() || null;
+  runHash(S.prRun || '');
   if (S.prRun) return runView(body, S.prRun);
   var last = (function(){ var d = new Date(riyadhToday() + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); })();
   var done = S.prMode === 'approved'; // 2026-11-17: preparing new payroll and the approved runs are separate pages

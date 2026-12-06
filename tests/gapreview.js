@@ -118,5 +118,48 @@ console.log('5. Ten seconds to undo a request withdrawal');
   ok(twice(reqJs, 'rqWithdrawing') && twice(html, 'undo'), 'labels in both languages');
 }
 
+console.log('6. A payroll run has its own address');
+{
+  const S = { tab: 'pay', sub: { pay: 'runs' } }, reps = [];
+  const env = new Function('S', 'history', fnSrc(payJs, 'runFromLink') + fnSrc(payJs, 'runHash') + '; return { runFromLink, runHash };')(S, { state: null, replaceState: (st, t, h) => reps.push(h) });
+  S.deepHash = '#pay/runs/P7a9X2'; ok(env.runFromLink() === 'P7a9X2' && S.deepHash === '', 'opening #pay/runs/<id> opens that run, once');
+  ok(env.runFromLink() === '', 'the link is used only once (later visits start at the list)');
+  S.deepHash = '#people/runs/P7a9X2'; ok(env.runFromLink() === '', 'an id under another page is ignored');
+  S.deepHash = '#pay/runs/x"><img'; ok(env.runFromLink() === '', 'anything that is not a run id is ignored');
+  env.runHash('P7a9X2'); env.runHash('');
+  ok(reps[0] === '#pay/runs/P7a9X2' && reps[1] === '#pay/runs', 'opening a run writes its address; going back to the list removes it', reps);
+  ok(/if \(!S\.prRun\) S\.prRun = runFromLink\(\) \|\| null;\n  runHash\(S\.prRun \|\| ''\);/.test(payJs), 'the payroll page reads and writes the address');
+  ok(/S\.deepHash = location\.hash;/.test(fnSrc(html, 'areaFromHash')), 'the address the app opened with is kept for the module');
+}
+
+console.log('7. The screen Excel says it is a copy, not a report');
+{
+  ok(/v2Excel:'Copy of this screen \(Excel\)'/.test(html) && /v2Excel:'نسخة من هذه الشاشة \(Excel\)'/.test(html), 'button label in both languages');
+  ok(twice(html, 'v2XlCopy') && twice(html, 'v2XlKind'), 'the copy notice exists in both languages');
+  const ev = fnSrc(html, 'exportView');
+  ok(/\[t\('v2XlKind'\), t\('v2XlCopy'\)\]/.test(ev) && /footnote: t\('v2XlCopy'\)/.test(ev), 'the file itself carries the notice (info sheet and footnote)');
+}
+
+console.log('8. No English left in the Arabic interface');
+{
+  // Latin words allowed inside Arabic strings: brands, products, file types, codes and units
+  const ALLOW = new Set(('Excel ID Face Microsoft CSV Google Safari PNG JPG https WA WebP Org PDF Drive Power BI Chrome Apps Script API ' +
+    'Ctrl eNPS Webhooks Wi Fi Mac GPS Meta PHONE TOKEN TEMPLATE JSON HH MM Alt Delete SA SHA RPT A xlsx Odoo LTIFR TRIR Outlook ' +
+    'Windows Anthropic ANTHROPIC KEY Enter Esc LinkedIn Mail.Send X-HRIS-Signature sha HMAC Android iPhone iOS Qiwa GOSI WPS Mudad Nafath Absher Muqeem IBAN PIN QR SMS URL Teams WhatsApp').split(' '));
+  const files = ['index.html', ...fs.readdirSync(__dirname + '/../js').filter(f => f.endsWith('.js')).map(f => 'js/' + f)];
+  let strings = 0; const bad = [];
+  for (const f of files) {
+    const src = read(f), re = /(?:^|[{,\s])([A-Za-z_$][\w$]*)\s*:\s*'((?:[^'\\\n]|\\.)*)'/g; let m;
+    while ((m = re.exec(src))) {
+      if (!/[ء-ي]/.test(m[2])) continue; // Arabic letters (an English label may show Arabic-Indic digits)
+      strings++;
+      const plain = m[2].replace(/\\[nrtu]/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/&\w+;/g, ' ');
+      for (const w of plain.match(/[A-Za-z][A-Za-z.+-]*[A-Za-z]|[A-Za-z]/g) || []) if (!ALLOW.has(w) && !/^[a-z]+[A-Z][A-Za-z]*$/.test(w)) bad.push(f + ' ' + m[1] + ': ' + w);
+    }
+  }
+  ok(strings > 1500, 'the scan reads the Arabic dictionaries (' + strings + ' strings)', strings);
+  ok(bad.length === 0, 'no Latin word in an Arabic string outside the allowed list', bad.slice(0, 80));
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
