@@ -24,7 +24,7 @@ Object.assign(T.ar, {
   rpc_lines_mismatch:'بنود القسيمة لا تساوي إجمالياتها', rpc_net_mismatch:'الصافي لا يساوي الإجمالي ناقص الاستقطاعات', rpc_journal_unbalanced:'القيد غير متوازن', rpc_journal_unmapped:'بند بلا حساب في القيد', rpc_journal_unknown_line:'بند غير معروف في قسيمة', rpc_journal_slip_mismatch:'قسيمة لا تطابق صافيها في القيد', rpc_journal_net_differs:'رواتب مستحقة الدفع في القيد لا تساوي صافي المسير', rpc_variance_scope:'المقارنة تشمل مسيرات أخرى',
   rpLevel_error:'خطأ', rpLevel_warn:'تنبيه', rpLevel_info:'ملاحظة', rpDemo:'مسير تجريبي: لا مقارنة ولا قيد محاسبي.',
   rpRun:'المسير', rpMonth:'الشهر', rpStatus:'الحالة', rpGroup:'المجموعة', rpPrepared:'أعده', rpApproved:'اعتمده', rpGeneral:'المجموعة العامة',
-  rpSignPrep:'أعده (الرواتب)', rpSignRev:'راجعه (الموارد البشرية)', rpSignFin:'اعتمده (المالية)', rpRegister:'سجل الرواتب', rpLineDetail:'تفاصيل بنود كل موظف', rpExported:'تم التصدير',
+  rpPrintNote:'تأمينات الشركة ومخصص نهاية الخدمة والتأمين الطبي لكل مجموعة، والآيبان كاملا، في ملف Excel.', rpSlip:'قسيمة الراتب', rpBack:'العودة إلى تقرير المسير', rpOpenDetail:'تفاصيل الموظف في التقرير', rpRowTip:'اضغط الصف لفتح قسيمة الراتب', rpSignPrep:'أعده (الرواتب)', rpSignRev:'راجعه (الموارد البشرية)', rpSignFin:'اعتمده (المالية)', rpRegister:'سجل الرواتب', rpLineDetail:'تفاصيل بنود كل موظف', rpExported:'تم التصدير',
   rpf_joiner:'جديد', rpf_returner:'عاد', rpf_leaver:'غادر', rpf_net_up:'زيادة في الصافي', rpf_net_down:'نقص في الصافي', rpf_deductions_spike:'قفزة في الاستقطاعات', rpf_package_change:'تغير الراتب', rpf_new_line:'بند جديد', rpf_gone_line:'بند توقف', rpf_net_zero:'صافي صفر أو سالب', rpf_one_off:'مبلغ لمرة', rpf_absence:'غياب',
   rpl_basic:'الراتب الأساسي', rpl_housing:'بدل السكن', rpl_transport:'بدل النقل', rpl_allowance:'بدل', rpl_overtime:'العمل الإضافي', rpl_bonus:'مكافأة', rpl_commission:'عمولة', rpl_other_earning:'استحقاق آخر', rpl_reimbursement:'تعويض مصروفات', rpl_per_diem:'بدل انتداب', rpl_arrears:'فروقات سابقة',
   rpl_gosi:'التأمينات الاجتماعية', rpl_fine:'جزاء', rpl_advance:'قسط سلفة', rpl_loan:'قسط قرض', rpl_unpaid_leave:'إجازة بدون أجر', rpl_sick_75:'إجازة مرضية 75%', rpl_sick_unpaid:'إجازة مرضية بدون أجر', rpl_absence:'غياب', rpl_late:'تأخير', rpl_other_deduction:'خصم آخر'
@@ -46,7 +46,7 @@ Object.assign(T.en, {
   rpc_lines_mismatch:'Payslip lines do not equal its totals', rpc_net_mismatch:'Net is not gross less deductions', rpc_journal_unbalanced:'The entry is not balanced', rpc_journal_unmapped:'An entry line has no account', rpc_journal_unknown_line:'Unknown payslip line', rpc_journal_slip_mismatch:'A payslip does not match its net in the entry', rpc_journal_net_differs:'Salaries payable in the entry differ from the run net', rpc_variance_scope:'The comparison includes other runs',
   rpLevel_error:'Error', rpLevel_warn:'Warning', rpLevel_info:'Note', rpDemo:'Demo run: no comparison and no accounting entry.',
   rpRun:'Run', rpMonth:'Month', rpStatus:'Status', rpGroup:'Pay group', rpPrepared:'Prepared by', rpApproved:'Approved by', rpGeneral:'General group',
-  rpSignPrep:'Prepared by (payroll)', rpSignRev:'Reviewed by (HR)', rpSignFin:'Approved by (finance)', rpRegister:'Payroll register', rpLineDetail:'Each employee\'s lines', rpExported:'Exported',
+  rpPrintNote:'GOSI company share, end-of-service provision and medical insurance per group, and full IBANs, are in the Excel file.', rpSlip:'Payslip', rpBack:'Back to the run report', rpOpenDetail:'Employee detail in the report', rpRowTip:'Tap a row to open the payslip', rpSignPrep:'Prepared by (payroll)', rpSignRev:'Reviewed by (HR)', rpSignFin:'Approved by (finance)', rpRegister:'Payroll register', rpLineDetail:'Each employee\'s lines', rpExported:'Exported',
   rpf_joiner:'Joiner', rpf_returner:'Returner', rpf_leaver:'Leaver', rpf_net_up:'Net up', rpf_net_down:'Net down', rpf_deductions_spike:'Deductions spike', rpf_package_change:'Package change', rpf_new_line:'New item', rpf_gone_line:'Item stopped', rpf_net_zero:'Net zero or negative', rpf_one_off:'One-off', rpf_absence:'Absence',
   rpl_basic:'Basic salary', rpl_housing:'Housing allowance', rpl_transport:'Transport allowance', rpl_allowance:'Allowance', rpl_overtime:'Overtime', rpl_bonus:'Bonus', rpl_commission:'Commission', rpl_other_earning:'Other earning', rpl_reimbursement:'Expense reimbursement', rpl_per_diem:'Travel per diem', rpl_arrears:'Arrears',
   rpl_gosi:'GOSI', rpl_fine:'Fine', rpl_advance:'Advance instalment', rpl_loan:'Loan instalment', rpl_unpaid_leave:'Unpaid leave', rpl_sick_75:'Sick leave 75%', rpl_sick_unpaid:'Sick leave unpaid', rpl_absence:'Absence', rpl_late:'Lateness', rpl_other_deduction:'Other deduction'
@@ -191,22 +191,39 @@ function people(box, r){
   var draw = function(){
     var nq = (S.rpQ || '').trim().toLowerCase(), list = r.people.filter(function(p){ return !nq || String(p.name).toLowerCase().indexOf(nq) >= 0 || String(p.nameEn).toLowerCase().indexOf(nq) >= 0 || String(p.empNo).indexOf(nq) >= 0; });
     var s = function(f){ return list.reduce(function(a, p){ return a + Math.round(p[f] * 100); }, 0) / 100; };
-    $('#rpPl', box).innerHTML = '<div class="rp-card">' + tbl([{ t: t('rpNo') }, { t: t('rpName') }, { t: t('rpDept') }, { t: t('rpDays'), n: 1 }, { t: t('rpAbsent'), n: 1 }, { t: t('rpOt'), n: 1 }, { t: t('rpGross'), n: 1 }, { t: t('rpDed'), n: 1 }, { t: t('rpLoans'), n: 1 }, { t: t('rpNet'), n: 1 }, { t: t('rpGosiEr'), n: 1 }, { t: t('rpCost'), n: 1 }, { t: t('rpIban') }, { t: t('rpFlags') }],
+    $('#rpPl', box).innerHTML = '<div class="rp-card">' + tbl([{ t: t('rpNo') }, { t: t('rpName') }, { t: t('rpDept') }, { t: t('rpDays'), n: 1 }, { t: t('rpAbsent'), n: 1 }, { t: t('rpOt'), n: 1 }, { t: t('rpGross'), n: 1 }, { t: t('rpDed'), n: 1 }, { t: t('rpLoans'), n: 1 }, { t: t('rpNet'), n: 1 }, { t: t('rpGosiEr'), n: 1 }, { t: t('rpCost'), n: 1 }, { t: t('rpIban') }, { t: t('rpFlags') }, { t: '<span class="sr-only">' + t('rpOpenDetail') + '</span>' }],
       list.map(function(p){ var i = r.people.indexOf(p); return '<tr class="rp-click" tabindex="0" data-pi="' + i + '">' + td('<bdi>' + esc(p.empNo) + '</bdi>') + td('<bdi dir="auto">' + esc(S.lang === 'en' && p.nameEn ? p.nameEn : p.name) + '</bdi>') + td(esc(p.dims.department)) + td(p.paidDays, 1) + td(p.absentDays || '-', 1) + td(p.overtimeHours || '-', 1) +
         td(num(p.gross), 1) + td(num(p.deductions), 1) + td(num(p.loans), 1) + td('<b>' + num(p.net) + '</b>', 1) + td(num(p.gosiEmployer), 1) + td(num(p.cost), 1) + td('<span dir="ltr">' + esc(mask(p.iban)) + '</span>') +
-        td(p.flags.slice(0, 3).map(function(f){ return '<span class="rp-fl">' + esc(flagName(f)) + '</span>'; }).join('') + (p.warnings.length ? ' ' + ph('warning') : '')) + '</tr>'; }),
-      [{ t: t('rpTotal') + ' (' + list.length + ')' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: n2(s('gross')), n: 1 }, { t: n2(s('deductions')), n: 1 }, { t: n2(s('loans')), n: 1 }, { t: n2(s('net')), n: 1 }, { t: n2(s('gosiEmployer')), n: 1 }, { t: n2(s('cost')), n: 1 }, { t: '' }, { t: '' }]) + '</div>';
-    $$('[data-pi]', box).forEach(function(tr){ var go = function(){ person(r.people[+tr.dataset.pi]); }; tr.onclick = go; tr.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+        td(p.flags.slice(0, 3).map(function(f){ return '<span class="rp-fl">' + esc(flagName(f)) + '</span>'; }).join('') + (p.warnings.length ? ' ' + ph('warning') : '')) + td('<button type="button" class="btn btn-line btn-sm" data-pd="' + i + '" aria-label="' + t('rpOpenDetail') + '" title="' + t('rpOpenDetail') + '">' + ph('list-magnifying-glass') + '</button>') + '</tr>'; }),
+      [{ t: t('rpTotal') + ' (' + list.length + ')' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: n2(s('gross')), n: 1 }, { t: n2(s('deductions')), n: 1 }, { t: n2(s('loans')), n: 1 }, { t: n2(s('net')), n: 1 }, { t: n2(s('gosiEmployer')), n: 1 }, { t: n2(s('cost')), n: 1 }, { t: '' }, { t: '' }, { t: '' }]) + '<p class="hr-hint">' + ph('receipt') + ' ' + t('rpRowTip') + '</p></div>';
+    $$('[data-pd]', box).forEach(function(b){ b.onclick = function(e){ e.stopPropagation(); person(r, r.people[+b.dataset.pd]); }; b.onkeydown = function(e){ e.stopPropagation(); }; });
+    $$('[data-pi]', box).forEach(function(tr){ var go = function(){ payslip(r, r.people[+tr.dataset.pi]); }; tr.onclick = go; tr.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   };
   $('#rpQ', box).oninput = function(){ S.rpQ = this.value; draw(); };
   draw();
 }
-function person(p){
+// The employee's own payslip for this run, from the payslip page of js/payroll.js (lines, "Why?" per deduction, print).
+function payslip(r, p){
+  if (!window.Payroll || !Payroll.openSlip) return person(r, p);
+  var got = r._slips ? Promise.resolve(r._slips) : api('payrollGet', { id: r.run.id }, true).then(function(x){ if (x && x.ok) r._slips = x; return x; });
+  got.then(function(x){
+    if (!x || !x.ok) { toast(errText(x && x.error)); return; }
+    var s = x.slips.filter(function(z){ return z.id === p.slipId || (!p.slipId && z.empId === p.empId); })[0];
+    if (!s) { toast(t('psNotFound')); return; }
+    var d = Payroll.openSlip(s, null, { run: x.run }); if (!d) return;
+    var body = $('#psBody', d), bar = document.createElement('div');
+    bar.className = 'rp-bar'; bar.innerHTML = '<button type="button" class="btn btn-line btn-sm" data-rpback>' + ph(S.lang === 'en' ? 'arrow-left' : 'arrow-right') + t('rpBack') + '</button><button type="button" class="btn btn-line btn-sm" data-rpdetail>' + ph('list-magnifying-glass') + t('rpOpenDetail') + '</button>';
+    if (body && body.parentNode) body.parentNode.insertBefore(bar, body);
+    $('[data-rpback]', bar).onclick = function(){ d.remove(); };
+    $('[data-rpdetail]', bar).onclick = function(){ person(r, p); };
+  }, function(){ toast(errText('network')); });
+}
+function person(r, p){
   var ls = ordered(p.lines), row = function(l){ var extra = l.days ? ' (' + l.days + ' ' + t('rpDays') + ')' : l.hours ? ' (' + l.hours + ' h)' : l.minutes ? ' (' + l.minutes + ' min)' : l.rate ? ' (' + l.rate + '%)' : '';
     return '<tr>' + td(esc(lineName(l)) + '<small class="hr-hint">' + esc(extra) + (l.ref ? ' <bdi>' + esc(l.ref) + '</bdi>' : '') + '</small>') + td(l.kind === 'earning' ? num(l.amount) : '', 1) + td(l.kind === 'deduction' ? num(l.amount) : '', 1) + '</tr>'; };
   var kv = function(a, b){ return '<div class="mf-kv"><span>' + a + '</span><b>' + b + '</b></div>'; };
-  drawer('<h3><bdi dir="auto">' + esc(p.name) + '</bdi> <small dir="ltr">' + esc(p.empNo) + '</small></h3><p class="hr-hint">' + esc([p.title, p.dims.department, p.dims.city, p.dims.costCenter, dimVal('saudi', p.dims.saudi)].filter(Boolean).join(' · ')) + '</p>' +
-    '<div class="rp"><div class="rp-card"><h4>' + ph('file-text') + t('rpLines') + ' <bdi>' + esc(p.ref) + '</bdi></h4>' + tbl([{ t: t('rpItem') }, { t: t('rpEarn'), n: 1 }, { t: t('rpDedItems'), n: 1 }], ls.map(row), [{ t: t('rpTotal') }, { t: n2(p.gross), n: 1 }, { t: n2(p.deductions), n: 1 }]) +
+  var pd = drawer('<h3><bdi dir="auto">' + esc(p.name) + '</bdi> <small dir="ltr">' + esc(p.empNo) + '</small></h3><p class="hr-hint">' + esc([p.title, p.dims.department, p.dims.city, p.dims.costCenter, dimVal('saudi', p.dims.saudi)].filter(Boolean).join(' · ')) + '</p>' +
+    '<div class="rp"><div class="rp-bar"><button type="button" class="btn btn-dark btn-sm" data-rpslip>' + ph('receipt') + t('rpSlip') + '</button></div><div class="rp-card"><h4>' + ph('file-text') + t('rpLines') + ' <bdi>' + esc(p.ref) + '</bdi></h4>' + tbl([{ t: t('rpItem') }, { t: t('rpEarn'), n: 1 }, { t: t('rpDedItems'), n: 1 }], ls.map(row), [{ t: t('rpTotal') }, { t: n2(p.gross), n: 1 }, { t: n2(p.deductions), n: 1 }]) +
       '<p><b>' + t('rpNet') + ': ' + num(p.net) + '</b>' + (p.prev ? ' · ' + t('rpPrev') + ' ' + num(p.prev.net) : '') + '</p></div>' +
     '<div class="rp-card">' + kv(t('rpDays'), p.paidDays) + kv(t('rpAbsent'), p.absentDays) + kv(t('rpLate'), p.lateMin) + kv(t('rpOt'), p.overtimeHours) + kv(t('rpUnpaid'), p.unpaidDays) + kv(t('rpSick'), p.sickDays) +
       kv(t('rpAtt'), '<span dir="ltr">' + esc((p.attFrom || '') + ' → ' + (p.attTo || '')) + '</span>') + kv(t('rpLoans'), num(p.loans)) + '</div>' +
@@ -215,6 +232,7 @@ function person(p){
     '<div class="rp-card">' + kv(t('rpBank'), esc(p.bankName || '-')) + kv(t('rpIban'), '<span dir="ltr">' + esc(mask(p.iban)) + '</span>') + '</div>' +
     (p.reasons.length ? '<div class="rp-card"><h4>' + ph('chart-bar') + t('rpReasons') + '</h4>' + tbl([{ t: t('rpItem') }, { t: t('rpWas'), n: 1 }, { t: t('rpNow'), n: 1 }, { t: t('rpEffect'), n: 1 }], p.reasons.map(function(x){ return '<tr>' + td(esc(keyName(x.line))) + td(num(x.from), 1) + td(num(x.to), 1) + td(delta({ diff: x.effect }, true), 1) + '</tr>'; })) + '</div>' : '') +
     (p.flags.length || p.warnings.length ? '<div class="rp-card">' + p.flags.map(function(f){ return '<span class="rp-fl">' + esc(flagName(f)) + '</span>'; }).join('') + p.warnings.map(function(w){ return '<span class="chip late">' + esc(tl('pw_' + w, S.lang)) + '</span>'; }).join(' ') + '</div>' : '') + '</div>', { wide: true });
+  var sb = $('[data-rpslip]', pd); if (sb) sb.onclick = function(){ payslip(r, p); };
 }
 function entry(box, r){
   var j = r.journal;
@@ -284,13 +302,24 @@ function excel(r, lang){
       checks: r.checks.map(function(c){ return { level: c.level, text: checkText(c, lang) }; }), footnote: L('rpEntryNote'), sheets: sheets });
   }).then(function(){ toast(t('rpExported')); }, function(){ toast(errText('network')); });
 }
+// A4 portrait throughout (doc.js lays the letterhead out as one table across pages, so one orientation per document);
+// the wide tables keep 8-9 columns so nothing is clipped, and the full columns are in the Excel file. Body 9.5 pt, tables 8.5 pt (wide ones 8 pt), headings 12-14 pt. Table heads repeat
+// on every page, rows never split, totals print once at the end of their table.
+var PRINT_CSS = '' +
+  'body{font-size:10pt;line-height:1.45}h1.dt{font-size:14pt}h2.sh{font-size:12pt;margin:0 0 4px}.grid dd{font-size:10pt}.grid dt{font-size:8pt}.note{font-size:9pt}' +
+  'section{break-inside:auto;margin-top:8px}h2.sh{break-after:avoid}' +
+  'table.tb{font-size:9.5pt}table.tb th,table.tb td{padding:4px 6px}table.tb thead{display:table-header-group}table.tb tfoot{display:table-row-group}' +
+  'table.tb tr{break-inside:avoid;page-break-inside:avoid}table.tb th{font-size:9pt;line-height:1.3}' +
+  'table.tb.sm{font-size:9pt}table.tb.sm th{font-size:8.5pt}table.tb.sm th,table.tb.sm td{padding:3px 4px}table.tb td.n,table.tb th.n{white-space:nowrap}.nw{white-space:nowrap}' +
+  'table.tb.reg td:nth-child(2),table.tb.reg th:nth-child(2){min-width:34mm}section.jv{break-before:page}' +
+  'table.tb td small{font-size:8pt}table.tb th small{display:block;font-weight:400;font-size:7.5pt;opacity:.85}.sign{margin-top:12mm}';
 function printReport(r, lang){
   if (!window.Doc) return loadScript('js/doc.js').then(function(){ printReport(r, lang); });
   var D = Doc, L = function(k){ return tl(k, lang); }, E = D.esc, en = lang === 'en', run = r.run, T0 = r.totals;
   var m = function(v){ return '<span class="num">' + D.money(v, lang) + '</span>'; };
   var table = function(head, rows, foot, cls){ return '<table class="tb' + (cls ? ' ' + cls : '') + '"><thead><tr>' + head.map(function(h, i){ return '<th' + (h.n ? ' class="n"' : '') + '>' + h.t + '</th>'; }).join('') + '</tr></thead><tbody>' +
     rows.map(function(row){ return '<tr>' + row.map(function(c){ return '<td' + (c.n ? ' class="n"' : '') + '>' + c.t + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' + (foot ? '<tfoot><tr>' + foot.map(function(c){ return '<td' + (c.n ? ' class="n"' : '') + '>' + c.t + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table>'; };
-  var sec = function(title, inner){ return '<section><h2 class="sh">' + E(title) + '</h2>' + inner + '</section>'; };
+  var sec = function(title, inner, cls){ return '<section' + (cls ? ' class="' + cls + '"' : '') + '><h2 class="sh">' + E(title) + '</h2>' + inner + '</section>'; };
   var grp = run.payGroupName ? (en && run.payGroupNameEn ? run.payGroupNameEn : run.payGroupName) : L('rpGeneral');
   var body = '<section><dl class="grid c4">' + [[L('rpMonth'), monthName(run.month, lang)], [L('rpRun'), run.ref], [L('rpStatus'), L('pr_' + run.status)], [L('rpGroup'), grp], [L('rpPrepared'), run.preparedByName || '-'], [L('rpApproved'), run.approvedByName || '-'], [L('rpHead'), String(T0.headcount)], [L('rpNet'), D.money(T0.net, lang)]]
     .map(function(x){ return '<div><dt>' + E(x[0]) + '</dt><dd>' + E(x[1]) + '</dd></div>'; }).join('') + '</dl></section>';
@@ -312,12 +341,14 @@ function printReport(r, lang){
       (r.variance.leavers.length ? '<p class="note">' + E(L('rpLeaverList')) + ': ' + r.variance.leavers.map(function(x){ return E(x.name) + ' (' + E(x.empNo) + ')'; }).join('، ') + '</p>' : ''));
   }
   DIMS.forEach(function(dim){
-    var x = dimTable(r, dim, lang), keep = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11], f = function(v, i){ return i === 0 ? E(v) : i === 1 ? String(v) : m(v); };
+    var x = dimTable(r, dim, lang), keep = [0, 1, 2, 3, 4, 8, 10, 11], f = function(v, i){ return i === 0 ? E(v) : i === 1 ? String(v) : m(v); };
     body += sec(L('rpBy') + ' ' + L('rpDim_' + dim), table(keep.map(function(i){ return { t: E(x.head[i]), n: i > 0 }; }), x.rows.map(function(row){ return keep.map(function(i){ return { t: f(row[i], i), n: i > 0 }; }); }), keep.map(function(i){ return { t: f(x.foot[i], i), n: i > 0 }; }), 'sm'));
   });
-  body += sec(L('rpRegister'), table([{ t: E(L('rpNo')) }, { t: E(L('rpName')) }, { t: E(L('rpDept')) }, { t: E(L('rpDays')), n: 1 }, { t: E(L('rpGross')), n: 1 }, { t: E(L('rpDed')), n: 1 }, { t: E(L('rpNet')), n: 1 }, { t: E(L('rpGosiEr')), n: 1 }, { t: E(L('rpEos')), n: 1 }, { t: E(L('rpCost')), n: 1 }, { t: E(L('rpIban')) }],
-    r.people.map(function(p){ return [{ t: E(p.empNo) }, { t: E(en && p.nameEn ? p.nameEn : p.name) }, { t: E(p.dims.department) }, { t: p.paidDays, n: 1 }, { t: m(p.gross), n: 1 }, { t: m(p.deductions), n: 1 }, { t: '<b>' + m(p.net) + '</b>', n: 1 }, { t: m(p.gosiEmployer), n: 1 }, { t: m(p.eos), n: 1 }, { t: m(p.cost), n: 1 }, { t: '<span class="num">' + E(mask(p.iban)) + '</span>' }]; }),
-    [{ t: E(L('rpTotal')) }, { t: '' }, { t: '' }, { t: '' }, { t: m(T0.gross), n: 1 }, { t: m(T0.deductions), n: 1 }, { t: m(T0.net), n: 1 }, { t: m(T0.gosiEmployer), n: 1 }, { t: m(T0.eos), n: 1 }, { t: m(T0.cost), n: 1 }, { t: '' }], 'sm'));
+  body += '<p class="note">' + E(L('rpPrintNote')) + '</p>';
+  // one row per person; department and the masked IBAN sit under the name so the table fits A4 portrait
+  body += sec(L('rpRegister'), table([{ t: E(L('rpNo')) }, { t: E(L('rpName')) + '<small>' + E(L('rpDept')) + ' · ' + E(L('rpIban')) + '</small>' }, { t: E(L('rpDays')), n: 1 }, { t: E(L('rpGross')), n: 1 }, { t: E(L('rpDed')), n: 1 }, { t: E(L('rpNet')), n: 1 }, { t: E(L('rpGosiEr')), n: 1 }, { t: E(L('rpCost')), n: 1 }],
+    r.people.map(function(p){ return [{ t: '<span class="num">' + E(p.empNo) + '</span>' }, { t: E(en && p.nameEn ? p.nameEn : p.name) + '<small>' + E(p.dims.department || '-') + ' · <span class="num">' + E(mask(p.iban)) + '</span></small>' }, { t: p.paidDays, n: 1 }, { t: m(p.gross), n: 1 }, { t: m(p.deductions), n: 1 }, { t: '<b>' + m(p.net) + '</b>', n: 1 }, { t: m(p.gosiEmployer), n: 1 }, { t: m(p.cost), n: 1 }]; }),
+    [{ t: E(L('rpTotal')) }, { t: '<span class="num">' + T0.headcount + '</span>' }, { t: '' }, { t: m(T0.gross), n: 1 }, { t: m(T0.deductions), n: 1 }, { t: m(T0.net), n: 1 }, { t: m(T0.gosiEmployer), n: 1 }, { t: m(T0.cost), n: 1 }], 'sm reg'));
   body += sec(L('rpLineDetail'), table([{ t: E(L('rpName')) }, { t: E(L('rpEarn')) }, { t: E(L('rpDedItems')) }, { t: E(L('rpNet')), n: 1 }], r.people.map(function(p){
     var ls = ordered(p.lines), one = function(k){ return ls.filter(function(l){ return l.kind === k; }).map(function(l){ return E(lineName(l, lang)) + ' <span class="num">' + D.money(l.amount, lang) + '</span>'; }).join('<br>'); };
     return [{ t: E(en && p.nameEn ? p.nameEn : p.name) + '<small>' + E(p.empNo) + ' · ' + E(L('rpDays')) + ' ' + p.paidDays + (p.absentDays ? ' · ' + E(L('rpAbsent')) + ' ' + p.absentDays : '') + (p.overtimeHours ? ' · ' + E(L('rpOt')) + ' ' + p.overtimeHours : '') + ' · GOSI ' + p.gosi.empRate + '% / ' + p.gosi.erRate + '%</small>' }, { t: one('earning') }, { t: one('deduction') }, { t: m(p.net), n: 1 }]; }), null, 'sm'));
@@ -325,11 +356,11 @@ function printReport(r, lang){
     var j = r.journal;
     body += sec(L('rpEntry') + ' · ' + j.journal + ' · ' + j.date + (r.journalPreview ? ' (' + L('pr_draft') + ')' : ''), (r.journalPreview ? '<p class="note warn">' + E(L('rpPreview')) + '</p>' : '') +
       table([{ t: E(L('jvAccount')) }, { t: E(L('jvLabel')) }, { t: E(L('jvAnalytic')) }, { t: E(L('jvPartner')) }, { t: E(L('jvDebit')), n: 1 }, { t: E(L('jvCredit')), n: 1 }], j.lines.map(function(l){ return [{ t: '<span class="num">' + E(l.account || '?') + '</span>' }, { t: E(glName(l, lang)) }, { t: E(l.analytic) }, { t: E(l.partner) }, { t: l.debit ? m(l.debit) : '', n: 1 }, { t: l.credit ? m(l.credit) : '', n: 1 }]; }),
-        [{ t: E(L('jvTotal')) + ' · ' + E(L(j.balanced ? 'jvBalanced' : 'jvUnbalanced')) }, { t: '' }, { t: '' }, { t: '' }, { t: m(j.debit), n: 1 }, { t: m(j.credit), n: 1 }], 'sm') + '<p class="note">' + E(D.words(j.debit, lang)) + '<br>' + E(L('rpEntryNote')) + '</p>');
+        [{ t: E(L('jvTotal')) + ' · ' + E(L(j.balanced ? 'jvBalanced' : 'jvUnbalanced')) }, { t: '' }, { t: '' }, { t: '' }, { t: m(j.debit), n: 1 }, { t: m(j.credit), n: 1 }], 'sm') + '<p class="note">' + E(D.words(j.debit, lang)) + '<br>' + E(L('rpEntryNote')) + '</p>', 'jv');
   }
   body += sec(L('rpChecks'), r.checks.length ? '<ul>' + r.checks.map(function(c){ return '<li><b>' + E(L('rpLevel_' + c.level)) + ':</b> ' + E(checkText(c, lang)) + '</li>'; }).join('') + '</ul>' : '<p class="note">' + E(L('rpAllOk')) + '</p>');
   D.open({ lang: lang, kind: L('rpTitle'), title: L('rpTitle') + ' · ' + monthName(run.month, lang), ref: run.ref, body: body, qr: run.ref + '|' + r.hash, by: S.me && S.me.name,
-    extraCss: 'table.tb.sm{font-size:7.5pt}table.tb.sm th,table.tb.sm td{padding:4px 4px}section{break-inside:auto}table.tb tr{break-inside:avoid}',
+    extraCss: PRINT_CSS,
     signatures: [L('rpSignPrep'), L('rpSignRev'), L('rpSignFin')] });
 }
 

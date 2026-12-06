@@ -2386,7 +2386,7 @@ function api_payrollReport(req, me) {
     if (H(s.gross) - H(s.deductions) !== H(s.net)) checks.push({ level: 'error', code: 'net_mismatch', ref: s.ref, name: e.name || '' });
     var g = info.gosi || {}, eos = Number(s.eosAccrual) || 0, m = med[s.empId] || 0;
     var cost = r2_((Number(s.companyCost) || r2_(Number(s.gross) + Number(s.gosiEmployer) + eos)) + m);
-    var row = { empId: s.empId, ref: s.ref, empNo: String(e.empNo || ''), name: e.name || '', nameEn: e.nameEn || '', title: e.title || '', dims: dimsOf(e), status: s.status,
+    var row = { empId: s.empId, slipId: s.id, ref: s.ref, empNo: String(e.empNo || ''), name: e.name || '', nameEn: e.nameEn || '', title: e.title || '', dims: dimsOf(e), status: s.status,
       lines: ls.map(function (l) { return { kind: l.kind, code: l.code, label: String(l.label || ''), amount: r2_(l.amount), days: l.days || null, hours: l.hours || null, minutes: l.minutes || null, rate: l.rate || null, ref: l.ref || '' }; }),
       paidDays: Number(s.paidDays) || 0, absentDays: Number(s.absentDays) || 0, lateMin: Number(info.lateMin) || 0, overtimeHours: Number(info.overtimeHours) || 0, unpaidDays: unpaidDays, sickDays: sickDays,
       attFrom: info.attFrom || '', attTo: info.attTo || '', from: info.from || '', to: info.to || '',
