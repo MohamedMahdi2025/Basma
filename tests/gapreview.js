@@ -161,5 +161,27 @@ console.log('8. No English left in the Arabic interface');
   ok(bad.length === 0, 'no Latin word in an Arabic string outside the allowed list', bad.slice(0, 80));
 }
 
+console.log('9. Home task card says when it failed');
+{
+  const homeJs = read('js/home.js'), src = fnSrc(homeJs, 'tasksInto');
+  let onData = null, painted = 0, calls = 0; const btn = {}, box = { innerHTML: '', querySelector: () => btn };
+  const run = new Function('apiFresh', 'tasksPaint', 'ph', 'esc', 't', src + '; return tasksInto;')(
+    (a, p, f) => { calls++; onData = f; }, () => { painted++; }, () => '', s => s, k => k);
+  run(box, false); onData({ ok: false, error: 'network' });
+  ok(/hmMiss/.test(box.innerHTML) && /data-retry-tasks/.test(box.innerHTML), 'a failed load shows the message and a retry button', box.innerHTML);
+  btn.onclick(); ok(calls === 2, 'retry asks again');
+  box.innerHTML = ''; onData({ ok: true, tasks: [] }); onData({ ok: false });
+  ok(painted === 1 && box.innerHTML === '', 'a later failure keeps the tasks already shown');
+}
+
+console.log('10. Skip link to the page content');
+{
+  ok(html.includes(`root('<a class="skip-link" href="#main" data-skip>' + t('skipMain')`), 'the shell starts with a skip link');
+  ok(html.includes('<main id="main" tabindex="-1">'), 'the content can take focus');
+  ok(html.includes("sk.onclick = function(e){ e.preventDefault(); var m = $('#main'); if (m) { m.focus();"), 'it moves focus without changing the address');
+  ok(twice(html, 'skipMain'), 'label in both languages');
+  ok(html.includes('.skip-link:focus{top:16px'), 'hidden until focused, then shown');
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

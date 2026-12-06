@@ -714,7 +714,14 @@ function tasksPaint(box, r, decideOnly){
   wire(box);
 }
 function tasksInto(box, decideOnly){
-  apiFresh('myTasks', {}, function(r){ if (r.ok) tasksPaint(box, r, decideOnly); }, true);
+  var shown = false;
+  apiFresh('myTasks', {}, function(r){
+    if (r && r.ok) { shown = true; return tasksPaint(box, r, decideOnly); }
+    if (shown || !box) return; // an earlier answer stays on screen; only an empty card gets the error
+    // failure state (gap review 2026-12-06): say it and offer retry, instead of a skeleton that never resolves
+    box.innerHTML = '<div class="hm-miss" role="status">' + ph('wifi-slash') + '<span>' + esc(t('hmMiss')) + '</span><button type="button" class="btn btn-line btn-sm" data-retry-tasks>' + esc(t('retry')) + '</button></div>';
+    var b = box.querySelector('[data-retry-tasks]'); if (b) b.onclick = function(){ tasksInto(box, decideOnly); };
+  }, true);
 }
 function wire(root){
   $$('[data-go]', root).forEach(function(b){ b.onclick = function(){ var p = b.dataset.go.split(':'); if (window.goArea) goArea(p[0], p[1], p[2]); }; });

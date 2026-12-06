@@ -2105,7 +2105,7 @@ html body.v2-on .v2-pal-res button[aria-selected="true"]{background:var(--q-tray
 html body.v2-on .v2-pal-res .ic{background:var(--q-tray);color:var(--ink);border:1px solid var(--q-hair)}
 html body.v2-on .v2-pal-back{background:color-mix(in srgb,var(--ink) 38%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 html body.v2-on .toast{border-radius:999px;padding:12px 20px;box-shadow:var(--q-sh-float);background:var(--ink);color:var(--paper)}
-html body.v2-on .toast.toast-undo{display:flex;align-items:center;gap:12px;padding:8px;padding-inline-start:20px}html body.v2-on .toast-undo .btn{background:var(--paper);color:var(--ink);border-color:transparent}
+.skip-link{position:fixed;inset-inline-start:16px;top:-64px;z-index:10000;padding:8px 16px;border-radius:999px;background:var(--ink,#14120F);color:var(--paper,#FAF8F3);font-weight:600;text-decoration:none;transition:top .15s}.skip-link:focus{top:16px;outline:2px solid var(--brand);outline-offset:2px}html body.v2-on .toast.toast-undo{display:flex;align-items:center;gap:12px;padding:8px;padding-inline-start:20px}html body.v2-on .toast-undo .btn{background:var(--paper);color:var(--ink);border-color:transparent}
 html body.v2-on .m-sheet .m-panel{border-radius:28px 28px 0 0}
 /* scroll bars: ink, quiet */
 html body.v2-on ::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--ink) 16%,transparent)}
@@ -5369,7 +5369,7 @@ Object.assign(T.ar, {
   coUnn:'الرقم الوطني الموحد للمنشأة (10 أرقام يبدأ بـ 7)', coCr:'رقم السجل التجاري (10 أرقام)', coVat:'الرقم الضريبي (15 رقما)', coAddrAr:'العنوان بالعربية', coAddrEn:'العنوان بالإنجليزية',
   v2Theme:'المظهر', thLight:'فاتح', thDark:'داكن', thSystem:'حسب الجهاز',
   v2Print:'طباعة', v2Excel:'نسخة من هذه الشاشة (Excel)', v2XlCopy:'نسخة من الشاشة، ليست تقريرًا رسميًا. التقرير الموثق بالبصمة من مركز التقارير.', v2NoTable:'لا توجد جداول أو قوائم في هذه الصفحة لتصديرها.', v2PrintedBy:'طبعه', v2PrintedAt:'التاريخ',
-  v2Sheets:'عدد الأوراق', v2XlKind:'نوع الملف', v2Exported:'نزل ملف Excel', v2XlNote:'كل جدول في الصفحة في ورقة مستقلة. الإجماليات تتبع المرشحات المطبقة في Excel.',
+  v2Sheets:'عدد الأوراق', skipMain:'انتقل إلى المحتوى', v2XlKind:'نوع الملف', v2Exported:'نزل ملف Excel', v2XlNote:'كل جدول في الصفحة في ورقة مستقلة. الإجماليات تتبع المرشحات المطبقة في Excel.',
   e_rate_limited:'طلبات كثيرة في وقت قصير، حاول بعد قليل.', e_bad_setting:'قيمة غير صحيحة في الإعداد: {key}.', e_cannot_change_own_roles:'لا يمكنك منح صلاحياتك الإضافية أو سحبها بنفسك؛ يغيّرها مسؤول نظام آخر.',
   e_gender_required:'سجّل جنس الموظف في ملفه أولا، فهذه الإجازة مرتبطة بالجنس.', e_cycle_closed:'دورة التقييم مغلقة ولا يمكن تغيير مرحلتها.',
   e_ref_exhausted:'تعذر إصدار رقم مرجعي جديد. أبلغ مسؤول النظام.', e_already_setup:'النظام مهيأ مسبقا؛ ادخل بحسابك.', e_bad_request:'طلب غير صحيح. حدّث الصفحة وأعد المحاولة.',
@@ -5422,7 +5422,7 @@ Object.assign(T.en, {
   coUnn:'Unified national number (10 digits, starts with 7)', coCr:'Commercial registration (10 digits)', coVat:'VAT number (15 digits)', coAddrAr:'Address in Arabic', coAddrEn:'Address in English',
   v2Theme:'Appearance', thLight:'Light', thDark:'Dark', thSystem:'Device',
   v2Print:'Print', v2Excel:'Copy of this screen (Excel)', v2XlCopy:'Copy of this screen, not an official report. Fingerprinted reports come from the reports centre.', v2NoTable:'This page has no table or list to export.', v2PrintedBy:'Printed by', v2PrintedAt:'Date',
-  v2Sheets:'Sheets', v2XlKind:'File type', v2Exported:'Excel file downloaded', v2XlNote:'Each table on the page is its own sheet. Totals follow the filters you apply in Excel.',
+  v2Sheets:'Sheets', skipMain:'Skip to content', v2XlKind:'File type', v2Exported:'Excel file downloaded', v2XlNote:'Each table on the page is its own sheet. Totals follow the filters you apply in Excel.',
   e_rate_limited:'Too many requests in a short time, try again shortly.', e_bad_setting:'Invalid value for the setting: {key}.', e_cannot_change_own_roles:'You cannot grant or remove your own extra roles; another administrator must do it.',
   e_gender_required:"Record the employee's gender in their file first; this leave depends on it.", e_cycle_closed:'This review cycle is closed; its stage cannot change.',
   e_ref_exhausted:'Could not issue a new reference number. Tell the administrator.', e_already_setup:'The system is already set up; sign in instead.', e_bad_request:'Invalid request. Refresh the page and try again.',
@@ -5755,7 +5755,7 @@ function renderShell(){
     draftSave();
   }
   if (!S.fileRoles) S.fileRoles = hrAccessFromStore();
-  root('<div class="app v2">' +
+  root('<a class="skip-link" href="#main" data-skip>' + t('skipMain') + '</a><div class="app v2">' +
     '<aside class="v2-side" id="v2Side" aria-label="' + t('v2Menu') + '"><div class="v2-brand">' + sideMarkHtml() + '<div><b>' + t('company') + '</b><small>' + t('v2System') + '</small></div></div>' +
       '<nav class="v2-nav" id="v2Nav" aria-label="' + t('v2Menu') + '"></nav><div class="v2-foot"><nav class="v2-nav" id="v2Foot"></nav><p class="v2-ver num">v' + BUILD + '</p></div></aside>' +
     '<div class="v2-main"><header class="v2-top">' +
@@ -5768,10 +5768,11 @@ function renderShell(){
       '<button class="v2-ib tk-bell" type="button" id="tkBell" aria-label="' + t('tkTitle') + '">' + ph('bell') + '<span class="tk-n hidden" id="tkN"></span></button>' +
       '<button class="v2-ib v2-lang" type="button" id="v2Lang" aria-label="language">' + t('langBtn') + '</button>' +
       '<button class="v2-av" type="button" id="v2Av" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(S.me.name) + '">' + esc(initials(S.me.name)) + '</button>' +
-    '</header><main id="main"></main></div><nav class="v2-bottom" id="v2Bottom" aria-label="' + t('v2Menu') + '"></nav></div>');
+    '</header><main id="main" tabindex="-1"></main></div><nav class="v2-bottom" id="v2Bottom" aria-label="' + t('v2Menu') + '"></nav></div>');
   $('#tkBell').onclick = function(){ if (S.nav2) goArea('inbox', 'waiting'); else openTasks(); };
   $('#v2Print').onclick = printView;
   $('#v2Xl').onclick = exportView;
+  var sk = $('[data-skip]'); if (sk) sk.onclick = function(e){ e.preventDefault(); var m = $('#main'); if (m) { m.focus(); m.scrollIntoView(); } }; // skip link: focus the page, keep the address
   $('#v2Find').onclick = openPalette;
   $('#v2Lang').onclick = toggleLang;
   $('#v2Av').onclick = function(e){ e.stopPropagation(); if ($('.v2-menu')) closeMenus(); else openAvMenu(); };
