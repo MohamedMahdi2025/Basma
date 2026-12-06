@@ -343,8 +343,8 @@ function approveWizard(r, run, done){
       (i === keys.length - 1 ? '<p class="hr-hint">' + ph('lock') + t('awFinal') + '</p>' : '') +
       '<div class="btnrow">' + (i ? '<button type="button" class="btn btn-line btn-sm" id="awPrevB">' + t('awBack') + '</button>' : '') +
       '<button type="button" class="btn btn-dark btn-sm" id="awNextB"' + (ticked[k] ? '' : ' disabled') + '>' + (i === keys.length - 1 ? ph('seal-check') + t('awFinish') : t('awNext')) + '</button></div>';
-    $('[data-go-recon]', el).forEach(function(b){ b.onclick = function(){ close(); if (window.goArea) goArea('pay', 'compliance'); }; });
-    $('[data-sup]', el).forEach(function(x){ x.oninput = function(){ support[x.dataset.sup] = x.value; }; });
+    $$('[data-go-recon]', el).forEach(function(b){ b.onclick = function(){ close(); if (window.goArea) goArea('pay', 'compliance'); }; });
+    $$('[data-sup]', el).forEach(function(x){ x.oninput = function(){ support[x.dataset.sup] = x.value; }; });
     $$('[data-only]', el).forEach(function(b){ b.onclick = function(){ only = b.dataset.only === '1'; draw(); }; });
     $$('[data-go]', el).forEach(function(b){ b.onclick = function(){ i = +b.dataset.go; draw(); }; });
     $('#awTick', el).onchange = function(){ ticked[k] = this.checked; $('#awNextB', el).disabled = !this.checked; };
