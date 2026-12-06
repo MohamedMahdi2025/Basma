@@ -707,7 +707,7 @@ function runView(body, id){
       '<p><bdi>' + esc(run.ref) + '</bdi> · ' + t('prPrepared') + ' ' + esc(run.preparedByName || '') + (run.approvedByName ? ' · ' + t('prApprovedBy') + ' ' + esc(run.approvedByName) : '') + '</p></div>' +
       '<div class="pv-acts">' + (draft ? '<button type="button" class="btn btn-line btn-sm" id="prRe">' + ph('arrows-clockwise') + t('prRecalc') + '</button>' +
         '<button type="button" class="btn btn-danger btn-sm" id="prDel">' + t('prDelete') + '</button>' : '<button type="button" class="btn btn-line btn-sm" id="prMail">' + ph('envelope-simple') + t('prEmail') + '</button>') +
-      '<button type="button" class="btn btn-line btn-sm" id="prVar">' + ph('chart-line-up') + t('vaBtn') + '</button><button type="button" class="btn btn-line btn-sm" id="prXls">' + ph('microsoft-excel-logo') + t('prExport') + '</button>' +
+      '<button type="button" class="btn btn-line btn-sm" id="prVar">' + ph('chart-line-up') + t('vaBtn') + '</button><button type="button" class="btn btn-line btn-sm" id="prRpt">' + ph('file-text') + t('prRptBtn') + '</button><button type="button" class="btn btn-line btn-sm" id="prXls">' + ph('microsoft-excel-logo') + t('prExport') + '</button>' +
       (draft && r.canApprove && (!r.prep || r.prep.complete) ? '<button type="button" class="btn btn-dark btn-sm" id="prOk">' + ph('seal-check') + t('prApprove') + '</button>' : '') + '</div></header>' +
       '<div class="pv-kpis">' + kpi(t('prHead'), tt.headcount || 0) + kpi(t('pvTotAdd'), money(tt.gross), 'add') + kpi(t('pvTotDed'), money(tt.deductions), 'ded') +
         kpi(t('prNet') + ' <small>' + t('mfSar') + '</small>', money(tt.net), 'net') + kpi(t('prGosiEr'), money(tt.gosiEmployer)) + '</div>' +
@@ -717,6 +717,7 @@ function runView(body, id){
       '<section class="pv-card"><h3 class="pv-h3">' + ph('sliders-horizontal') + t('prAdj') + '</h3><div id="prAdj"></div></section></div>';
     $('#prBack', el).onclick = function(){ S.prRun = null; section(body); };
     // the main variance engine for this run alone (2026-11-25; the old drawer mixed in other pay groups)
+    $('#prRpt', el).onclick = function(){ loadScript('js/payreport.js').then(function(){ PayReport.open(run); }, function(){ toast(errText('network')); }); };
     $('#prVar', el).onclick = function(){ W2_FILES.concat(['js/variance.js']).reduce(function(p, f){ return p.then(function(){ return loadScript(f); }); }, Promise.resolve()).then(function(){ Variance.openRun(run); }, function(){ varianceView(run); }); };
     if ($('#pzGo', el)) { pzCss(); $('#pzGo', el).onclick = function(){ prepWizard(run.id, function(){ runView(body, id); }); }; }
     if (window.Viz) Viz.wire(el);
@@ -932,7 +933,7 @@ function totalRewards(empId){
   });
 }
 // ======================================================================= variance analysis (2026-11-04)
-Object.assign(T.ar, { vaBtn:'تحليل الفروقات', vaTitle:'تحليل فروقات الرواتب', vaLead:'كل رقم في هذا المسير مقارنا بالشهرين السابقين: الإجماليات، الإدارات، بنود الراتب، وكل موظف مرتبا من الأعلى خطورة.',
+Object.assign(T.ar, { prRptBtn:'تقرير المسير والقيد', vaBtn:'تحليل الفروقات', vaTitle:'تحليل فروقات الرواتب', vaLead:'كل رقم في هذا المسير مقارنا بالشهرين السابقين: الإجماليات، الإدارات، بنود الراتب، وكل موظف مرتبا من الأعلى خطورة.',
   vaM1:'الشهر السابق', vaM2:'قبل شهرين', vaAvg:'متوسط الشهرين', vaNow:'هذا المسير', vaHead:'عدد الموظفين', vaGross:'الإجمالي المستحق', vaDed:'الاستقطاعات', vaNet:'صافي الرواتب', vaGosiE:'تأمينات الموظف', vaGosiR:'تأمينات الشركة', vaCost:'تكلفة الشركة',
   vaDrivers:'محركات التغيّر للموظفين المستمرين', drv_pay:'الراتب والبدلات', drv_overtime:'العمل الإضافي', drv_oneoff:'مكافآت ومبالغ لمرة', drv_absence:'غياب وإجازات بلا أجر', drv_gosi:'التأمينات (حصة الموظف)', drv_advances:'السلف', drv_fines:'الجزاءات', drv_otherDeductions:'استقطاعات أخرى', drv_other:'أخرى',
   vaVolRate:'عدد الموظفين أم الأجور؟', vaHeadEff:'أثر عدد الموظفين', vaRateEff:'أثر متوسط الأجر', vaAvgNow:'متوسط الصافي الآن', vaTrend:'تكلفة الرواتب آخر 12 شهرا', vaExp:'الباقات المعتمدة مقابل المصروف', vaPkg:'مجموع الباقات',
@@ -942,7 +943,7 @@ Object.assign(T.ar, { vaBtn:'تحليل الفروقات', vaTitle:'تحليل �
   vaLine:'البند', vaChange:'التغير', vaScore:'الخطورة', vaWhy:'الملاحظات', vaPeopleN:'موظف',
   vf_joiner:'موظف جديد', vf_returner:'عاد بعد انقطاع', vf_leaver:'غادر (صرف سابقا ولا يظهر الآن)', vf_net_up:'زيادة كبيرة في الصافي', vf_net_down:'نقص كبير في الصافي', vf_deductions_spike:'قفزة في الاستقطاعات',
   vf_package_change:'تغير في الراتب الأساسي أو البدلات', vf_new_line:'بند جديد', vf_gone_line:'بند اختفى', vf_net_zero:'صافي صفر أو سالب', vf_one_off:'مبالغ لمرة واحدة (مكافأة / إضافي)', vf_absence:'خصم غياب أو إجازة بدون راتب' });
-Object.assign(T.en, { vaBtn:'Variance analysis', vaTitle:'Payroll variance analysis', vaLead:'Every number in this run against the two months before it: totals, departments, pay lines, and every employee, riskiest first.',
+Object.assign(T.en, { prRptBtn:'Run report and entry', vaBtn:'Variance analysis', vaTitle:'Payroll variance analysis', vaLead:'Every number in this run against the two months before it: totals, departments, pay lines, and every employee, riskiest first.',
   vaM1:'Last month', vaM2:'Two months ago', vaAvg:'Two-month average', vaNow:'This run', vaHead:'Headcount', vaGross:'Gross pay', vaDed:'Deductions', vaNet:'Net pay', vaGosiE:'GOSI (employee)', vaGosiR:'GOSI (company)', vaCost:'Company cost',
   vaDrivers:'What moved pay for people paid both months', drv_pay:'Salary and allowances', drv_overtime:'Overtime', drv_oneoff:'Bonuses and one-offs', drv_absence:'Absence and unpaid leave', drv_gosi:'GOSI (employee share)', drv_advances:'Advances', drv_fines:'Penalties', drv_otherDeductions:'Other deductions', drv_other:'Other',
   vaVolRate:'More people, or different pay?', vaHeadEff:'Headcount effect', vaRateEff:'Average pay effect', vaAvgNow:'Average net now', vaTrend:'Payroll cost, last 12 months', vaExp:'Approved packages vs paid', vaPkg:'Packages total',

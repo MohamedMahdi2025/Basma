@@ -1436,7 +1436,7 @@ const EXPECT = {
   // government services, expenses, journal (GovServices.gs, Expenses.gs, Journal.gs)
   govOverview: 'hrPay', iqamaRenew: 'hrPay', govFeeSave: 'pay', govFeeVerify: 'pay', govFeeVoid: 'pay', ticketUseApprove: 'pay',
   expensePaid: 'pay', expenseReport: 'pay', expenseLimitsSave: 'hrPay',
-  journalList: 'pay', journalBuild: 'pay', journalStep: 'pay', journalMapGet: 'hrPay', journalMapSave: 'hrPay', bankSetupSave: 'pay',
+  journalList: 'pay', journalBuild: 'pay', payrollReport: 'pay', journalStep: 'pay', journalMapGet: 'hrPay', journalMapSave: 'hrPay', bankSetupSave: 'pay',
   // Wave 2 (Recruitment.gs, Loans.gs, Training.gs, Insurance.gs, HelpDesk.gs): role checks inside EMP actions
   recruitReqSave: 'mgr', recruitBoard: 'mgrX', trainMatrix: 'mgrX', loanDisburse: 'payOnly', loanSettle: 'payOnly', loanSettleVerify: 'payOnly',
   loanPolicySave: 'hrPay', insList: 'hrPay', insCost: 'money', hdList: 'hrPay',

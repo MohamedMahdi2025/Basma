@@ -2321,3 +2321,127 @@ function api_leaveClearanceList(req, me) {
       clearance: c ? { id: c.id, ref: c.ref, status: c.status, net: Number(c.net) || 0 } : null }; });
   return { ok: true, leaves: leaves, rows: cl.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).map(function (c) { return lcPublic_(c, emps); }), me: me.id, canApprove: canApprovePayroll_(me) };
 }
+
+// ======================================================================= payroll run report (2026-12-06)
+/**
+ * The full report of one run, the way a payroll expert reads a month once it is extracted (owner 2026-12-06):
+ * - totals: headcount, gross, deductions, net, the employer cost (GOSI company share, medical insurance, end-of-service
+ *   provision) and each earning and deduction item;
+ * - the same figures by department, city, cost centre, pay group and Saudi / non-Saudi, each against last month (same pay
+ *   group, payBook_), with the amount and % of change;
+ * - the existing variance engine (api_payrollVariance) for the bridge, the drivers and each person's flags and reasons;
+ * - every person: every line, days paid, absence, late minutes, overtime hours, loans and advances, the GOSI split
+ *   (base, rates, employee, company), net, bank and IBAN (the page masks the IBAN; files carry it for payroll holders);
+ * - the accounting entry from Journal.gs journalOf_ (the one mapping, never a second one); a draft run gets a preview;
+ * - checks that every figure ties: lines = gross / deductions, gross - deductions = net, journal debits = credits.
+ * Medical is the insurance premium pro rata for the month, worked out exactly as the insurance cost screen does (api_insCost);
+ * it is the insurer's invoice, so it is shown as an employer cost and is not part of the payroll journal.
+ * Payroll access only, through runAccess_; read only; audited as salary_view.
+ */
+function payMedical_(month) {
+  var out = {}; if (!SHEETS.INSM || !SHEETS.INSP) return out;
+  var pol = {}; readAll_(SHEETS.INSP).forEach(function (p) { pol[p.id] = p; });
+  var mf = month + '-01', ml = monthLast_(month);
+  readAll_(SHEETS.INSM).forEach(function (m) {
+    var p = pol[m.policyId]; if (!p || !(m.status === 'active' || m.status === 'pending_delete' || m.status === 'deleted')) return;
+    var pf = String(p.fromDate).slice(0, 10), pt = String(p.toDate).slice(0, 10), a = [String(m.fromDate).slice(0, 10), mf, pf].sort()[2];
+    var b = [String(m.toDate || pt).slice(0, 10), ml, pt].sort()[0];
+    var c = (parseJson_(p.classesJson, []) || []).filter(function (x) { return x.code === m.insClass; })[0] || {}, annual = Number(m.relation === 'self' ? c.premiumEmployee : c.premiumDependant) || 0;
+    var v = a <= b && pf && pt ? annual * (daysBetween_(a, b) + 1) / (daysBetween_(pf, pt) + 1) : 0;
+    if (v) out[m.empId] = r2_((out[m.empId] || 0) + v);
+  });
+  return out;
+}
+var PRPT_DIMS_ = ['department', 'city', 'costCenter', 'payGroup', 'saudi'];
+var PRPT_F_ = ['gross', 'deductions', 'net', 'gosiEmployee', 'gosiEmployer', 'eos', 'medical', 'cost'];
+function api_payrollReport(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var run = findBy_(SHEETS.RUN, 'id', req.id); if (!run || run.status === 'cancelled') fail_('not_found'); if (!runAccess_(me, run)) fail_('forbidden');
+  var gid = String(run.payGroupId || ''), pm = addMonths_(run.month, -1), demo = isDemoRun_(run);
+  var book = payBook_(me, { group: gid, runId: run.id }), prev = demo ? {} : book.perMonth(pm);
+  var depts = {}; readAll_(SHEETS.DEPT).forEach(function (d) { depts[d.id] = d; });
+  var map = glMap_(), med = payMedical_(run.month), emps = book.emps;
+  var dimsOf = function (e) {
+    var d = book.dimsOf(e), dp = depts[e.departmentId];
+    d.costCenter = String(map.analytic[e.departmentId] || (dp && dp.costCenter) || '') || '-';
+    return d;
+  };
+  var H = function (n) { return Math.round((Number(n) || 0) * 100); }; // whole halalas: totals add up exactly
+  var tot = { headcount: 0 }, items = {}, checks = [], people = [];
+  PRPT_F_.forEach(function (f) { tot[f] = 0; });
+  var slips = readAll_(SHEETS.SLIP).filter(function (s) { return s.runId === run.id && s.status !== 'void'; });
+  slips.forEach(function (s) {
+    var e = emps[s.empId] || { id: s.empId }, ls = lines_(s), info = {}, warns = [];
+    try { var ij = JSON.parse(s.infoJson || '{}'); info = ij.info || {}; warns = ij.warnings || []; } catch (x) {}
+    var earnH = 0, dedH = 0, loans = 0, unpaidDays = 0, sickDays = 0;
+    ls.forEach(function (l) {
+      var h = H(l.amount), k = lineKey_(l);
+      if (l.kind === 'deduction') dedH += h; else earnH += h;
+      var it = items[k] = items[k] || { key: k, kind: l.kind, code: l.code, label: String(l.label || ''), h: 0, people: 0 }; it.h += h; it.people++;
+      if (l.code === 'advance' || l.code === 'loan') loans += h;
+      if (l.code === 'unpaid_leave') unpaidDays += Number(l.days) || 0;
+      if (l.code === 'sick_75' || l.code === 'sick_unpaid') sickDays += Number(l.days) || 0;
+    });
+    if (earnH !== H(s.gross) || dedH !== H(s.deductions)) checks.push({ level: 'error', code: 'lines_mismatch', ref: s.ref, name: e.name || '' });
+    if (H(s.gross) - H(s.deductions) !== H(s.net)) checks.push({ level: 'error', code: 'net_mismatch', ref: s.ref, name: e.name || '' });
+    var g = info.gosi || {}, eos = Number(s.eosAccrual) || 0, m = med[s.empId] || 0;
+    var cost = r2_((Number(s.companyCost) || r2_(Number(s.gross) + Number(s.gosiEmployer) + eos)) + m);
+    var row = { empId: s.empId, ref: s.ref, empNo: String(e.empNo || ''), name: e.name || '', nameEn: e.nameEn || '', title: e.title || '', dims: dimsOf(e), status: s.status,
+      lines: ls.map(function (l) { return { kind: l.kind, code: l.code, label: String(l.label || ''), amount: r2_(l.amount), days: l.days || null, hours: l.hours || null, minutes: l.minutes || null, rate: l.rate || null, ref: l.ref || '' }; }),
+      paidDays: Number(s.paidDays) || 0, absentDays: Number(s.absentDays) || 0, lateMin: Number(info.lateMin) || 0, overtimeHours: Number(info.overtimeHours) || 0, unpaidDays: unpaidDays, sickDays: sickDays,
+      attFrom: info.attFrom || '', attTo: info.attTo || '', from: info.from || '', to: info.to || '',
+      gross: r2_(s.gross), deductions: r2_(s.deductions), net: r2_(s.net), loans: loans / 100,
+      gosi: { base: Number(g.base) || 0, empRate: Number(g.empRate) || 0, erRate: Number(g.erRate) || 0, cohort: g.cohort || '' },
+      gosiEmployee: r2_(s.gosiEmployee), gosiEmployer: r2_(s.gosiEmployer), eos: r2_(eos), medical: r2_(m), cost: cost,
+      iban: String(info.iban || ''), bankName: String(info.bankName || ''), nationalId: String(info.nationalId || ''), warnings: warns, flags: [], reasons: [] };
+    var p = prev[s.empId]; row.prev = p ? { gross: r2_(p.gross), deductions: r2_(p.deductions), net: r2_(p.net), cost: r2_(p.companyCost) } : null;
+    people.push(row);
+    tot.headcount++; PRPT_F_.forEach(function (f) { tot[f] += H(row[f]); });
+  });
+  PRPT_F_.forEach(function (f) { tot[f] = tot[f] / 100; });
+  var chg = function (a, b) { a = Number(a) || 0; b = Number(b) || 0; return { diff: r2_(a - b), pct: b ? r2_((a - b) / Math.abs(b) * 100) : (a ? null : 0) }; };
+  // last month (same pay group): the people paid then, wherever they work now
+  var pt = { headcount: 0, gross: 0, deductions: 0, net: 0, gosiEmployer: 0, cost: 0 }, prevPeople = Object.keys(prev);
+  prevPeople.forEach(function (id) { var p = prev[id]; pt.headcount++; pt.gross += H(p.gross); pt.deductions += H(p.deductions); pt.net += H(p.net); pt.gosiEmployer += H(p.gosiEmployer); pt.cost += H(p.companyCost); });
+  ['gross', 'deductions', 'net', 'gosiEmployer', 'cost'].forEach(function (f) { pt[f] = pt[f] / 100; });
+  var costNoMed = r2_(tot.cost - tot.medical); // like for like with last month, whose figures carry no medical
+  var compare = { month: pm, has: prevPeople.length > 0, prev: pt,
+    headcount: chg(tot.headcount, pt.headcount), gross: chg(tot.gross, pt.gross), deductions: chg(tot.deductions, pt.deductions), net: chg(tot.net, pt.net), gosiEmployer: chg(tot.gosiEmployer, pt.gosiEmployer), cost: chg(costNoMed, pt.cost) };
+  // breakdowns: every dimension from the same people, so each table sums to the totals
+  var groups = {};
+  PRPT_DIMS_.forEach(function (dim) {
+    var by = {};
+    var slot = function (k) { return by[k] = by[k] || { key: k, headcount: 0, gross: 0, deductions: 0, net: 0, gosiEmployee: 0, gosiEmployer: 0, eos: 0, medical: 0, cost: 0, prevHeadcount: 0, prevNet: 0, prevGross: 0, prevCost: 0 }; };
+    people.forEach(function (x) { var b = slot(x.dims[dim]); b.headcount++; PRPT_F_.forEach(function (f) { b[f] = r2_(b[f] + x[f]); }); });
+    prevPeople.forEach(function (id) { var e = emps[id] || { id: id }, p = prev[id], b = slot(dimsOf(e)[dim]); b.prevHeadcount++; b.prevNet = r2_(b.prevNet + p.net); b.prevGross = r2_(b.prevGross + p.gross); b.prevCost = r2_(b.prevCost + p.companyCost); });
+    groups[dim] = Object.keys(by).map(function (k) { var b = by[k]; b.netChange = chg(b.net, b.prevNet); b.costChange = chg(r2_(b.cost - b.medical), b.prevCost); b.share = tot.cost ? r2_(b.cost / tot.cost * 100) : 0; return b; })
+      .sort(function (a, b) { return b.cost - a.cost || String(a.key).localeCompare(String(b.key)); });
+  });
+  var itemList = Object.keys(items).map(function (k) { var it = items[k]; return { key: it.key, kind: it.kind, code: it.code, label: it.label, amount: it.h / 100, people: it.people }; });
+  // the variance engine (same pay group, its own flags and reasons per person)
+  var variance = null;
+  if (!demo) try {
+    var v = api_payrollVariance({ id: run.id }, me), why = {};
+    v.people.forEach(function (x) { why[x.empId] = x; });
+    people.forEach(function (x) { var w = why[x.empId]; if (w) { x.flags = w.flags || []; x.reasons = w.reasons || []; x.score = w.score || 0; } });
+    variance = { months: v.months, totals: v.totals, bridge: v.bridge, drivers: v.drivers, counts: v.counts, volumeRate: v.volumeRate, expected: v.expected,
+      leavers: v.people.filter(function (x) { return !x.m0 && x.m1; }).map(function (x) { return { empNo: x.empNo, name: x.name, department: x.department, net: x.m1.net }; }) };
+  } catch (err) { variance = null; }
+  // the accounting entry: the payroll journal itself (locked runs), a preview of the same entry for a draft
+  var draftJ = run.status !== 'locked', j = demo ? null : journalOf_(run, { draft: draftJ }), log = j && !draftJ ? journalLogOf_(run.id) : null;
+  if (j) {
+    if (!j.balanced) checks.push({ level: 'error', code: 'journal_unbalanced', debit: j.debit, credit: j.credit });
+    j.problems.forEach(function (p) { checks.push({ level: p.code === 'unmapped' ? 'warn' : 'error', code: 'journal_' + p.code, key: p.key || '', line: p.line || '', ref: p.payslip || '' }); });
+    var jNet = j.lines.filter(function (l) { return l.key === 'net_payable'; }).reduce(function (t, l) { return t + H(l.credit) - H(l.debit); }, 0);
+    if (jNet !== H(tot.net)) checks.push({ level: 'error', code: 'journal_net_differs', journal: jNet / 100, net: tot.net });
+  }
+  var wc = {}; people.forEach(function (x) { x.warnings.forEach(function (w) { wc[w] = (wc[w] || 0) + 1; }); });
+  Object.keys(wc).forEach(function (w) { checks.push({ level: w === 'net_negative' || w === 'no_package' ? 'error' : 'warn', code: 'slip_' + w, count: wc[w] }); });
+  var grp = gid ? findBy_(SHEETS.PGRP, 'id', gid) : null, names = {}; readAll_(SHEETS.EMP).forEach(function (x) { names[x.id] = x.name; });
+  var pr = publicRun_(run); pr.preparedByName = names[run.preparedBy] || ''; pr.approvedByName = names[run.approvedBy] || ''; pr.payGroupName = grp ? grp.nameAr : ''; pr.payGroupNameEn = grp ? grp.nameEn : '';
+  people.sort(function (a, b) { return (Number(a.empNo) || 0) - (Number(b.empNo) || 0) || a.name.localeCompare(b.name); });
+  var hash = sha256Hex_(JSON.stringify([run.id, run.status, people.map(function (x) { return [x.empId, x.gross, x.deductions, x.net, x.cost]; }), j ? j.hash : '']));
+  audit_(me.id, 'salary_view', run.id, { report: run.ref });
+  return { ok: true, run: pr, totals: tot, costNoMedical: costNoMed, compare: compare, groups: groups, items: itemList, people: people, variance: variance,
+    journal: j, journalPreview: !!j && draftJ, journalLog: log ? publicJournal_(log, me) : null, checks: checks, hash: hash, demo: demo };
+}
