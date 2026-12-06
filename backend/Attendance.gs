@@ -622,7 +622,8 @@ function evaluateGeo_(emp, geo, s, type, desktop) {
   var outsideOk = type === 'out' && s.allowCheckoutOutside;
   if (pick.fix.acc > maxAcc && !outsideOk) {
     // a coarse fix (indoors GPS, a laptop on Wi-Fi) centred inside the zone counts and goes to HR review; phones up to 300 m, laptops 1000 m
-    if (pick.fix.acc <= (desktop ? 1000 : 300) && pick.distance <= pick.radius) flags.push('weak_fix');
+    // phones only when the company allows it (allowWeakFix, off by default since 2026-12-06: the owner wants a precise fix)
+    if ((desktop || s.allowWeakFix) && pick.fix.acc <= (desktop ? 1000 : 300) && pick.distance <= pick.radius) flags.push('weak_fix');
     else { res.reject = 'accuracy_too_low'; return res; }
   }
   if (pick.distance > pick.radius) {
@@ -845,7 +846,7 @@ function homePayload_(me, noPunch) {
   var today = todayFor_(me, s);
   var home = { me: publicEmp_(me), hasPassword: !!me.pwHash, zones: zonesFor_(me).map(publicZone_), today: today, shift: shiftOf_(me, s),
     devices: activeCreds_(me.id).map(publicDevice_),
-    rules: { maxAccuracy: s.maxAccuracy, maxAccuracyDesktop: s.maxAccuracyDesktop, allowCheckoutOutside: s.allowCheckoutOutside },
+    rules: { maxAccuracy: s.maxAccuracy, maxAccuracyDesktop: s.maxAccuracyDesktop, allowCheckoutOutside: s.allowCheckoutOutside, allowWeakFix: !!s.allowWeakFix },
     company: companyOf_(s), ai: typeof aiOn_ === 'function' ? aiOn_() : false, nav2: s.newNav === true || String(s.newNav) === 'true', serverTime: new Date().toISOString() };
   home.punch = null;
   if (!noPunch) { try { home.punch = { type: today.next, options: punchOptions_(me, today.next) }; } catch (e) { home.punch = null; } }

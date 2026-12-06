@@ -290,7 +290,7 @@ r = lpunch(lap, '482915', { samples: samples(40, 130) });
 ok(r.ok && /laptop/.test(r.punch.flags), 'laptop check-in inside HQ with Wi-Fi accuracy 130 m is accepted and flagged', r.punch || r);
 B.setNow(B.ctx.Date.now() + 2 * 60000);
 r = punch(oldDev, '4001', { samples: samples(40, 130) });
-ok(r.ok && /weak_fix/.test(r.punch.flags) && r.punch.status === 'review', 'a phone inside HQ at 130 m (indoors GPS) counts and goes to HR review', r.punch || r);
+ok(!r.ok && r.error === 'accuracy_too_low', 'a phone inside HQ at 130 m (indoors GPS) is refused: phones need a precise fix (allowWeakFix off)', r.punch || r);
 B.setNow(B.ctx.Date.now() + 20 * 60000);
 r = lpunch(lap, '482915', { samples: samples(1500, 400) });
 ok(!r.ok && (r.error === 'outside_zone' || r.error === 'accuracy_too_low'), 'a coarse laptop fix centred outside HQ is still refused', r);

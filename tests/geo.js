@@ -30,13 +30,18 @@ ok(!r.reject && r.flags.indexOf('edge_outside') >= 0 && B.ctx.RISK_WEIGHTS.edge_
 r = geo([smp(230, 30, 0)]);
 ok(r.reject === 'outside_zone', '80 m past the fence is outside, however good the reading', r.reject);
 r = geo([smp(210, 90, 0)]);
-ok(r.reject === 'outside_zone', 'the tolerance is capped at 50 m even for a coarse reading (60 m out, +-90 m)', r.reject);
+ok(r.reject === 'outside_zone' || r.reject === 'accuracy_too_low', 'a coarse reading 60 m out (+-90 m) is refused', r.reject);
 r = geo([smp(5000, 10, 0)]);
 ok(r.reject === 'outside_zone' && r.distance > 4000, '5 km away is refused');
 
 console.log('Coarse readings');
+ok(s.maxAccuracy === 30 && s.allowWeakFix === false, 'phones need a 30 m fix by default, with no coarse fallback (owner 2026-12-06)', [s.maxAccuracy, s.allowWeakFix]);
+r = geo([smp(50, 45, 0)]);
+ok(r.reject === 'accuracy_too_low', 'a +-45 m phone reading inside is refused: wait for a precise fix', r.reject);
 r = geo([smp(50, 180, 0)]);
-ok(!r.reject && r.flags.indexOf('weak_fix') >= 0, 'a coarse (+-180 m) reading centred inside still counts and goes to review (weak_fix)', r);
+ok(r.reject === 'accuracy_too_low', 'a coarse (+-180 m) phone reading centred inside is refused by default', r.reject);
+r = B.ctx.evaluateGeo_(emp, { samples: [smp(50, 180, 0)] }, Object.assign({}, s, { allowWeakFix: true }), 'in', false);
+ok(!r.reject && r.flags.indexOf('weak_fix') >= 0, 'with allowWeakFix on, the coarse reading counts and goes to review (weak_fix)', r);
 r = geo([smp(50, 400, 0)]);
 ok(r.reject === 'accuracy_too_low', 'worse than 300 m on a phone is refused');
 r = geo([smp(50, 400, 0)], 'in', true);

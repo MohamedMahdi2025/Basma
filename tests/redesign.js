@@ -38,6 +38,16 @@ ok(/'ar-SA-u-nu-' \+ \(arabDigits\(\) \? 'arab' : 'latn'\)/.test(html), 'dates a
 ok(/DIG_SKIP = 'INPUT,TEXTAREA/.test(html) && /getAttribute\('dir'\) === 'ltr'/.test(html), 'inputs and left-to-right runs (IDs, IBANs) keep Latin digits');
 ok(/paintNav\(\); paintChip\(\); digitWatch\(\);/.test(html), 'the digit choice applies from the first screen');
 ['digArab', 'digLatin'].forEach(k => ok(both(html, k), k + ' in both languages'));
+// company default for digits (2026-12-06): the person's own choice wins, otherwise the company's
+const ad = html.slice(html.indexOf('function arabDigits(){'), html.indexOf(String.fromCharCode(10), html.indexOf('function arabDigits(){')));
+const arabFor = (lang, mine, co) => new Function('S', 'store', ad + '; return arabDigits();')({ lang, company: { digits: co } }, () => mine);
+ok(arabFor('ar', null, 'arab') === true && arabFor('ar', null, 'latn') === false, 'with no personal choice the company default applies');
+ok(arabFor('ar', 'latn', 'arab') === false && arabFor('ar', 'arab', 'latn') === true, 'a personal choice overrides the company default');
+ok(arabFor('en', 'arab', 'arab') === false, 'English always uses Latin digits');
+ok(/store\('digits', arabDigits\(\) \? 'latn' : 'arab'\)/.test(html), 'the avatar switch saves an explicit choice, so it can override the company');
+ok(/name="digits"/.test(html) && /digits: f\.digits\.value \} \}\)/.test(html), 'Settings has the company digits field and saves it');
+['digDefault', 'digDefaultLead', 'swWeak', 'swWeakLead'].forEach(k => ok(both(html, k), k + ' in both languages'));
+ok(/allowWeakFix: f\.allowWeakFix\.checked/.test(html), 'Settings saves the coarse-location switch');
 ok(/html\[lang="ar"\] body\.v2-on\{line-height:1\.65\}/.test(html), 'Arabic line height at least 1.6');
 ok(/html\[lang="ar"\] body\.v2-on :is\(h1,h2,h3,h4,b,strong,span,em,button,a,th\)\{letter-spacing:0!important\}/.test(html), 'Arabic is never letter-spaced');
 // readability

@@ -302,7 +302,8 @@ function api_settingsSave(req, me) {
   if (d.shiftEnd !== undefined) { if (!isHm_(d.shiftEnd)) fail_('bad_time'); next.shiftEnd = d.shiftEnd; }
   if (d.graceMin !== undefined) next.graceMin = Math.max(0, Math.min(120, Math.round(Number(d.graceMin) || 0)));
   if (d.workdays !== undefined) { if (!/^[0-6](,[0-6])*$/.test(String(d.workdays))) fail_('bad_request'); next.workdays = String(d.workdays); }
-  if (d.maxAccuracy !== undefined) next.maxAccuracy = Math.max(10, Math.min(500, Math.round(Number(d.maxAccuracy) || 100)));
+  if (d.maxAccuracy !== undefined) next.maxAccuracy = Math.max(10, Math.min(500, Math.round(Number(d.maxAccuracy) || 30)));
+  if (d.allowWeakFix !== undefined) next.allowWeakFix = !!d.allowWeakFix;
   if (d.minPunchGapMin !== undefined) next.minPunchGapMin = Math.max(0, Math.min(60, Math.round(Number(d.minPunchGapMin) || 0)));
   if (d.reviewRiskThreshold !== undefined) next.reviewRiskThreshold = Math.max(10, Math.min(100, Math.round(Number(d.reviewRiskThreshold) || 40)));
   if (d.allowCheckoutOutside !== undefined) next.allowCheckoutOutside = !!d.allowCheckoutOutside;
@@ -326,7 +327,7 @@ function api_settingsSave(req, me) {
     try { settingsForget_(); } catch (e) {}
     audit_(me.id, 'settings_save', '', next);
     // Settings that widen who can do what are written again on their own, with the old and new value, so a quiet loosening shows up.
-    var SECK = ['compSelfApprove', 'adminSeesPay', 'sharedDevices', 'maxDevices', 'allowDeviceKey', 'allowPasswordPunch', 'allowDesktop', 'allowCheckoutOutside', 'reviewRiskThreshold', 'maxAccuracy'], ch = {};
+    var SECK = ['compSelfApprove', 'adminSeesPay', 'sharedDevices', 'maxDevices', 'allowDeviceKey', 'allowPasswordPunch', 'allowDesktop', 'allowCheckoutOutside', 'reviewRiskThreshold', 'maxAccuracy', 'allowWeakFix'], ch = {};
     SECK.forEach(function (k) { if (String(before[k]) !== String(next[k])) ch[k] = [before[k], next[k]]; });
     if (Object.keys(ch).length) audit_(me.id, 'settings_security', '', ch);
     return { ok: true, settings: next };
@@ -347,13 +348,14 @@ function companySettings_(d, next) {
   }
   if (d.companyUnn !== undefined) { var un = String(d.companyUnn == null ? '' : d.companyUnn).trim(); if (un && !/^7\d{9}$/.test(un)) return 'companyUnn'; next.companyUnn = un; }
   if (d.companyCr !== undefined) { var cr = String(d.companyCr == null ? '' : d.companyCr).trim(); if (cr && !/^\d{10}$/.test(cr)) return 'companyCr'; next.companyCr = cr; }
+  if (d.digits !== undefined) { if (d.digits !== 'arab' && d.digits !== 'latn') return 'digits'; next.digits = d.digits; }
   if (d.companyVat !== undefined) { var vat = String(d.companyVat == null ? '' : d.companyVat).trim(); if (vat && !/^3\d{13}3$/.test(vat)) return 'companyVat'; next.companyVat = vat; }
   return '';
 }
 /** What the app shows as the employer on every screen and document. */
 function companyOf_(s) {
   return { orgId: orgId_(), home: !!(!ORG_ || ORG_.home), logoVer: logoVer_(), brandColor: brandColor_(), brandAccent: brandAccent_(), nameAr: s.companyNameAr, nameEn: s.companyNameEn, shortAr: s.companyShortAr, shortEn: s.companyShortEn, unn: s.companyUnn, cr: s.companyCr, vat: s.companyVat,
-    addressAr: s.companyAddressAr, addressEn: s.companyAddressEn };
+    addressAr: s.companyAddressAr, addressEn: s.companyAddressEn, digits: s.digits === 'arab' ? 'arab' : 'latn' };
 }
 
 /**

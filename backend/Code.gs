@@ -596,7 +596,9 @@ var DEFAULT_SETTINGS = {
   shiftEnd: '17:00',
   graceMin: 15,
   workdays: '0,1,2,3,4',          // Sun..Thu
-  maxAccuracy: 100,               // metres; worse fixes are refused
+  maxAccuracy: 30,                // metres; worse fixes are refused (owner 2026-12-06: very sensitive, was 100)
+  allowWeakFix: false,            // phones: a coarse fix centred inside the zone is refused (true = counts and goes to HR review)
+  digits: 'latn',                 // company default for numbers in the Arabic app: 'latn' (123) or 'arab' (١٢٣); each person can still switch
   minPunchGapMin: 1,
   reviewRiskThreshold: 40,
   allowCheckoutOutside: false,
