@@ -96,5 +96,27 @@ console.log('4. The leave balance explains itself');
   ok(/Article 109/.test(reqJs) && /المادة 109/.test(reqJs), 'the rule names Article 109 in both languages');
 }
 
+console.log('5. Ten seconds to undo a request withdrawal');
+{
+  const mk = () => { let iv = null, listeners = {}, removed = 0; const btn = {}, num = { textContent: '' };
+    const el = { setAttribute() {}, remove() { removed++; }, querySelector: s => s === 'button' ? btn : num, set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; } };
+    const env = { document: { createElement: () => el, body: { appendChild() {} } }, window: { addEventListener: (k, f) => { listeners[k] = f; }, removeEventListener: (k) => { delete listeners[k]; } },
+      setInterval: f => { iv = f; return 1; }, clearInterval: () => { iv = null; }, t: k => k, esc: s => s };
+    const u = new Function('document', 'window', 'setInterval', 'clearInterval', 't', 'esc', fnSrc(html, 'undoToast') + '; return undoToast;')(env.document, env.window, env.setInterval, env.clearInterval, env.t, env.esc);
+    return { u, btn, num, el, tick: () => iv && iv(), live: () => !!iv, listeners, removed: () => removed }; };
+  let m = mk(), sent = 0, undone = 0;
+  m.u('Withdrawing in', 10, () => sent++, () => undone++);
+  for (let i = 0; i < 9; i++) m.tick();
+  ok(sent === 0 && m.num.textContent === 1 && /<b class="num">10<\/b>/.test(m.el._h), 'nothing is sent during the countdown, which is shown', m.num.textContent);
+  m.tick(); m.tick();
+  ok(sent === 1 && undone === 0 && !m.live() && m.removed() === 1, 'sent exactly once when the time is up');
+  m = mk(); sent = 0; undone = 0; m.u('x', 10, () => sent++, () => undone++); m.tick(); m.btn.onclick(); m.tick();
+  ok(sent === 0 && undone === 1 && !m.live(), 'Undo cancels: nothing is sent');
+  m = mk(); sent = 0; m.u('x', 10, () => sent++); m.listeners.pagehide();
+  ok(sent === 1 && !m.listeners.pagehide, 'leaving the page sends it at once (no lost withdrawal)');
+  ok(/undoToast\(t\('rqWithdrawing'\), 10, send,/.test(reqJs) && /if \(!b\.dataset\.sure\)/.test(reqJs), 'withdrawing a request: two taps, then the 10-second undo');
+  ok(twice(reqJs, 'rqWithdrawing') && twice(html, 'undo'), 'labels in both languages');
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

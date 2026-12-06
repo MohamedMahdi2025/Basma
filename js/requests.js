@@ -23,7 +23,7 @@ Object.assign(T.ar, {
   rqAmount:'المبلغ', rqMonths:'عدد الأقساط الشهرية', rqInstallment:'القسط الشهري', rqStart:'يبدأ الخصم من', rqCorrDate:'اليوم', rqCorrTime:'الوقت', rqCorrType:'نوع البصمة',
   rqIn:'حضور', rqOut:'انصراف', rqDataLead:'اكتب الجديد فقط في الحقول التي تريد تغييرها.', rqLastDay:'آخر يوم عمل', rqNotice:'فترة الإشعار',
   rs_pending:'قيد المراجعة', rs_approved:'معتمد', rs_rejected:'مرفوض', rs_cancelled:'ملغى', rstep_manager:'بانتظار المدير', rstep_hr:'بانتظار الموارد البشرية', rstep_payroll:'بانتظار الرواتب',
-  rqCancel:'سحب الطلب', rqCancelled:'سحب الطلب', rqPrint:'طباعة الخطاب', rqHistory:'سير الطلب', rqBy:'بواسطة', rqApproved:'اعتمد', rqRejected:'رفض', rqCancelledBy:'ألغى',
+  rqCancel:'سحب الطلب', rqCancelled:'سحب الطلب', rqWithdrawing:'سيُسحب الطلب خلال', rqPrint:'طباعة الخطاب', rqHistory:'سير الطلب', rqBy:'بواسطة', rqApproved:'اعتمد', rqRejected:'رفض', rqCancelledBy:'ألغى',
   rw_team_overlap:'زملاء من فريقك في إجازة في نفس الفترة؛ قد يؤخر ذلك اعتماد طلبك.', rw_sick_reduced_pay:'جزء من المدة بأجر مخفض حسب المادة 117.', rw_contract_suspended:'أكثر من 20 يوما بدون راتب يوقف العقد مؤقتا (المادة 116).',
   rw_deduction_over_10:'القسط أكثر من 10% من الأجر، ويحتاج موافقتك الكتابية (المادة 92).', rw_short_notice:'أقل من فترة الإشعار. الموافقة تعني قبول الشركة بتاريخ أقرب.',
   lvBalance:'رصيد الإجازة السنوية', lvAvailable:'متاح الآن', lvWhy:'كيف يُحسب رصيدي؟', lvWhyOpening:'الرصيد المرحّل (الافتتاحي)', lvWhyAccrued:'المستحق منذ {d} بمعدل {n} يوما في السنة', lvWhyBalance:'الرصيد', lvWhyAvail:'المتاح بعد الطلبات المعلقة', lvWhyRule:'المادة 109: 21 يوما في السنة، و30 يوما بعد خمس سنوات في الخدمة، أو أيام العقد إن كانت أكثر. تُستحق يوما بيوم. الإجازة بدون أجر بعد يومها العشرين توقف الاستحقاق (المادة 116). الطلبات المعلقة محجوزة حتى يُبت فيها. لا يجوز التنازل عن الإجازة أو صرف بدلها أثناء الخدمة.', lvAccrued:'المكتسب', lvUsed:'المستخدم', lvPending:'قيد الاعتماد', lvPerYear:'في السنة', lvSick:'الإجازة المرضية',
@@ -56,7 +56,7 @@ Object.assign(T.en, {
   rqAmount:'Amount', rqMonths:'Monthly instalments', rqInstallment:'Monthly instalment', rqStart:'Deductions start', rqCorrDate:'Day', rqCorrTime:'Time', rqCorrType:'Punch',
   rqIn:'Check in', rqOut:'Check out', rqDataLead:'Fill in only the fields you want to change.', rqLastDay:'Last working day', rqNotice:'Notice period',
   rs_pending:'In review', rs_approved:'Approved', rs_rejected:'Rejected', rs_cancelled:'Withdrawn', rstep_manager:'With the manager', rstep_hr:'With HR', rstep_payroll:'With payroll',
-  rqCancel:'Withdraw', rqCancelled:'Request withdrawn', rqPrint:'Print letter', rqHistory:'Progress', rqBy:'by', rqApproved:'Approved', rqRejected:'Rejected', rqCancelledBy:'Cancelled',
+  rqCancel:'Withdraw', rqCancelled:'Request withdrawn', rqWithdrawing:'Withdrawing the request in', rqPrint:'Print letter', rqHistory:'Progress', rqBy:'by', rqApproved:'Approved', rqRejected:'Rejected', rqCancelledBy:'Cancelled',
   rw_team_overlap:'Colleagues from your team are on leave over the same dates; your approval may take longer.', rw_sick_reduced_pay:'Part of this is on reduced pay under Article 117.', rw_contract_suspended:'Over 20 unpaid days suspends the contract (Article 116).',
   rw_deduction_over_10:'The instalment is over 10% of your wage and needs your written consent (Article 92).', rw_short_notice:'Shorter than the notice period. Approval means the company accepts the earlier date.',
   lvBalance:'Annual leave balance', lvAvailable:'available now', lvWhy:'How is my balance worked out?', lvWhyOpening:'Carried over (opening balance)', lvWhyAccrued:'Earned since {d} at {n} days a year', lvWhyBalance:'Balance', lvWhyAvail:'Available after pending requests', lvWhyRule:'Article 109: 21 days a year, 30 after five years of service, or the contract days if more. It is earned day by day. Unpaid leave beyond its 20th day pauses earning (Article 116). Pending requests are held until decided. Leave cannot be given up or paid out during service.', lvAccrued:'Earned', lvUsed:'Used', lvPending:'Waiting approval', lvPerYear:'a year', lvSick:'Sick leave',
@@ -203,7 +203,11 @@ function wireList(el, rows, file, reload){
   // cancelling a request needs a second tap within 4 s (redesign §5.4: a reviewer lost annual leave twice to a one-tap cancel)
   $$('[data-cancel]', el).forEach(function(b){ b.onclick = function(){
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.dataset.old = b.innerHTML; b.innerHTML = ph('warning') + t('rqWithdrawSure'); setTimeout(function(){ if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.innerHTML = b.dataset.old; } }, 4000); return; }
-    b.disabled = true; api('requestCancel', { id: b.dataset.cancel }).then(function(r){ if (!r.ok) { b.disabled = false; return toast(errText(r.error)); } toast(t('rqCancelled')); reload(); }); }; });
+    // then 10 seconds to undo before anything is sent (gap review 2026-12-06, redesign §5.4.5)
+    var row = b.closest('[data-rq]') || b.parentNode; b.disabled = true; if (row) row.style.opacity = '.45';
+    var send = function(){ api('requestCancel', { id: b.dataset.cancel }).then(function(r){ if (!r.ok) { b.disabled = false; if (row) row.style.opacity = ''; return toast(errText(r.error)); } toast(t('rqCancelled')); if (b.isConnected) reload(); }); };
+    if (typeof undoToast !== 'function') return send();
+    undoToast(t('rqWithdrawing'), 10, send, function(){ b.disabled = false; delete b.dataset.sure; b.innerHTML = b.dataset.old; if (row) row.style.opacity = ''; }); }; });
   $$('[data-print]', el).forEach(function(b){ b.onclick = function(){ printLetter(rows.filter(function(x){ return x.id === b.dataset.print; })[0], file); }; });
 }
 
