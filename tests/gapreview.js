@@ -84,5 +84,17 @@ console.log('3. Open Qiwa / GOSI reconciliation shown in payroll step 8');
   ['pzQiwaRecon', 'pzReconGo'].forEach(k => ok(twice(payJs, k), k + ' in both languages'));
 }
 
+console.log('4. The leave balance explains itself');
+{
+  const f = new Function('t', 'num1', 'fmtDate', fnSrc(reqJs, 'balanceWhy') + '; return balanceWhy;')(k => '[' + k + ']', n => String(Math.round(n * 10) / 10), d => d);
+  const h = f({ opening: 5, accrued: 10.5, used: 3, pending: 2, balance: 12.5, available: 10.5, since: '2026-01-01', perYear: 21 });
+  const nums = [...h.matchAll(/class="num">([^<]*)</g)].map(m => m[1]);
+  ok(nums.join('|') === '5|+ 10.5|− 3|= 12.5|− 2|= 10.5', 'opening + earned − taken = balance, − pending = available', nums);
+  ok(h.indexOf('<details') === 0 && /\[lvWhyRule\]/.test(h) && /\[lvWhyAccrued\]/.test(h), 'folded under a question, with the rule');
+  ok(/balanceWhy\(a\) \+/.test(reqJs), 'the balance card shows it');
+  ['lvWhy', 'lvWhyOpening', 'lvWhyAccrued', 'lvWhyBalance', 'lvWhyAvail', 'lvWhyRule'].forEach(k => ok(twice(reqJs, k), k + ' in both languages'));
+  ok(/Article 109/.test(reqJs) && /المادة 109/.test(reqJs), 'the rule names Article 109 in both languages');
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
