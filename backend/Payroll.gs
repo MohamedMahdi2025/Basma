@@ -1899,6 +1899,8 @@ function prepBuild_(run, me) {
   steps.review = { rows: vRows, totals: { headcount: t.headcount, gross: t.gross, deductions: t.deductions, net: t.net }, prevTotals: prev.totals,
     joiners: hRows.length, leavers: lRows.filter(function (r) { return !r.inRun; }).length, errors: errors, noPackage: noPkg, unexplained: unexplained, warnings: warns, pct: VAR_PCT_, min: VAR_MIN_,
     flags: flags,
+    // open Qiwa / GOSI wage mismatches for the month, shown here before approval fails on recon_open (redesign §5.4.6)
+    recon: prepRecon_(run.month),
     // the flags join the fingerprint only when there are some, so a review confirmed before the checks existed stays confirmed
     sig: prepSig_([t.headcount, t.gross, t.deductions, t.net, slips.map(function (s) { return [s.empId, s.net]; })].concat(flags.length ? [flags.map(function (f) { return [f.code, f.empId, f.detail]; })] : [])) };
 
@@ -1920,13 +1922,18 @@ function prepBuild_(run, me) {
 /** Integrity checks for step 8 (gap review 2026-12-06; variance study P2 fraud flags and prep-wizard study GOSI/WPS items). Each flag
  * names one person and one code; none blocks on its own, but step 8 then needs a written note. Built only from data already
  * in the books (no IBAN history exists, so a shared IBAN is the ghost-employee check). IBANs leave the server as the last 4 only. */
+function prepRecon_(month) {
+  var demo = demoKeySet_(SHEETS.RECON);
+  return readAll_(SHEETS.RECON).filter(function (x) { return x.month === month && x.status === 'open' && !demo['id:' + x.id]; })
+    .map(function (x) { return { ref: x.ref, source: x.source, count: parseJson_(x.mismatchesJson, []).length }; });
+}
 var PREP_OT_MONTH_ = 60; // Art. 106 implementing rules: 720 overtime hours a year, so more than 60 in a month is worth a look
 function prepFlags_(run, slips, emps, adjs, pRows, pv, who, first) {
   var out = [], add = function (code, id, detail) { out.push(Object.assign(who(id), { code: code, detail: String(detail == null ? '' : detail) })); };
   var priv = {}; readAll_(SHEETS.PRIV).forEach(function (p) { priv[p.empId] = p; });
   var byIban = {};
   slips.forEach(function (s) {
-    var p = priv[s.empId] || {}, iban = String(p.iban || '').replace(/s+/g, '').toUpperCase(), e = emps[s.empId] || {}, i = s.info || {};
+    var p = priv[s.empId] || {}, iban = String(p.iban || '').replace(/\s+/g, '').toUpperCase(), e = emps[s.empId] || {}, i = s.info || {};
     if (!(Number(s.net) > 0)) return; // nothing is paid: nothing to check
     if (!iban || !validIban_(iban)) add('no_iban', s.empId, iban ? iban.slice(-4) : '');
     else (byIban[iban] = byIban[iban] || []).push(s.empId);

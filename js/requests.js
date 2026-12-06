@@ -573,6 +573,8 @@ function newPage(body, type){
     fpWire(pg, 'requests', 'new'); $$('[data-fp-back]', pg).forEach(function(b){ b.onclick = function(){ if (history.state && history.state.fp && history.length > 1) history.back(); else goArea('requests', 'new', '', { replace: true }); }; });
     wireOpen(pg);
     var f = $('#rqf', pg), timer = null, seq = 0, lastOk = false;
+    // filled in from a refused punch (index.html rfPrefill): used once, then forgotten
+    var pre = window.REQ_PREFILL; if (pre && pre.type === type) { window.REQ_PREFILL = null; Object.keys(pre).forEach(function(k){ if (k !== 'type' && f.elements[k] && pre[k] != null) f.elements[k].value = pre[k]; }); }
     function build(){
       var v = {}; Array.prototype.forEach.call(f.elements, function(x){ if (x.name) v[x.name] = String(x.value || '').trim(); });
       var rq = { type: type, reason: v.reason, payload: {} };

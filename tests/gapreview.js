@@ -51,5 +51,38 @@ console.log('1. Payroll integrity checks in preparation step 8');
     ok((pj.match(new RegExp('pf_' + c + ':', 'g')) || []).length === 2, 'flag ' + c + ' has an Arabic and an English label'));
 }
 
+const read = f => fs.readFileSync(__dirname + '/../' + f, 'utf8');
+const html = read('index.html'), payJs = read('js/payroll.js'), reqJs = read('js/requests.js');
+const twice = (src, k) => (src.match(new RegExp('[ {,]' + k + ":'", 'g')) || []).length === 2;
+const fnSrc = (src, name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 2); };
+
+console.log('2. A refused punch opens the correction form filled in');
+{
+  const T = { rfPreWhy: 'Punch refused', rfPreEdge: '{d} m past the zone edge', rcDist: 'Distance', rcAcc: 'Accuracy', m: 'm' };
+  const f = new Function('t', 'errText', fnSrc(html, 'rfPrefill') + '; return rfPrefill;')(k => T[k], e => 'outside: ' + e);
+  const p = f('out', 'outside_zone', { distance: 180.4, accuracy: 22.6 }, 150);
+  ok(p.type === 'correction' && p.punchType === 'out' && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && /^\d{2}:\d{2}$/.test(p.time), 'type, in/out, Riyadh date and time', p);
+  ok(/Distance 180 m \(30 m past the zone edge\)/.test(p.reason) && /Accuracy ±23 m/.test(p.reason), 'the reason quotes the distance past the edge and the accuracy', p.reason);
+  ok(f('in', 'no_location', null, null).punchType === 'in' && f('in', 'x', { distance: 1e9, accuracy: 1e9 }, 1).reason.length <= 300, 'no reading, or a huge one, still gives a valid form');
+  ok(/window\.REQ_PREFILL = rfPrefill\(type, err, res, radius\); goArea\('requests', 'new', 'correction'\)/.test(html), 'the receipt button hands the reading over');
+  ok(/var pre = window\.REQ_PREFILL; if \(pre && pre\.type === type\) \{ window\.REQ_PREFILL = null;/.test(reqJs), 'the form uses it once, only for its own type');
+  ['rfPreWhy', 'rfPreEdge'].forEach(k => ok(twice(html, k), k + ' in both languages'));
+}
+
+console.log('3. Open Qiwa / GOSI reconciliation shown in payroll step 8');
+{
+  direct(() => {
+    X.append_('salaryRecon', { id: 'RC1', ref: 'REC-2026-00001', month: '2026-11', source: 'gosi', mismatchesJson: JSON.stringify([{ empId: 'A' }, { empId: 'C' }]), status: 'open' });
+    X.append_('salaryRecon', { id: 'RC2', ref: 'REC-2026-00002', month: '2026-11', source: 'qiwa', mismatchesJson: '[]', status: 'closed' });
+    X.append_('salaryRecon', { id: 'RC3', ref: 'REC-2026-00003', month: '2026-10', source: 'qiwa', mismatchesJson: '[]', status: 'open' });
+  });
+  const rc = direct(() => X.prepRecon_('2026-11'));
+  ok(rc.length === 1 && rc[0].ref === 'REC-2026-00001' && rc[0].source === 'gosi' && rc[0].count === 2, 'only the open reconciliations of the run month, with the number of people', rc);
+  ok(direct(() => X.reconBlocks_('2026-11')) === true, 'the same one still blocks approval');
+  ok(/recon: prepRecon_\(run\.month\)/.test(read('backend/Payroll.gs')), 'step 8 carries them');
+  ok(/data-go-recon/.test(payJs) && /goArea\('pay', 'compliance'\)/.test(payJs), 'the wizard links to the reconciliation page');
+  ['pzQiwaRecon', 'pzReconGo'].forEach(k => ok(twice(payJs, k), k + ' in both languages'));
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
