@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 var K = window.W2K;
-Object.assign(T.ar, {
+Object.assign(T.ar, { vsOpenSlip:'افتح قسيمة الراتب',
   vsTitle:'كشف الرواتب الموحد', vsLead:'كل الجهات (الكفالات) في كشف واحد للشهر، مع كل الفلاتر، ثم تجميع الأشهر حسب الجهة. التنزيل يشمل الكشف كاملا وكل جهة في ورقة.',
   vsMonth:'الشهر', vsMonths:'أشهر الجدول', vsSearch:'بحث: الاسم أو الرقم الوظيفي أو الهوية/الإقامة', vsAll:'الكل', vsClear:'مسح الفلاتر', vsExcel:'تنزيل التقرير الكامل (Excel)',
   vsSponsor:'الجهة', vsDept:'الإدارة', vsPos:'المسمى', vsLoc:'الموقع', vsCity:'المدينة', vsNat:'الجنسية', vsSaudi:'سعودي/غير سعودي', vsCat:'الفئة', vsLevel:'المستوى الإداري', vsStatus:'الحالة',
@@ -19,7 +19,7 @@ Object.assign(T.ar, {
   dv_pay:'الراتب الثابت', dv_overtime:'إضافي', dv_oneoff:'مكافآت لمرة', dv_absence:'غياب وإجازات', dv_gosi:'التأمينات', dv_advances:'سلف وقروض', dv_fines:'جزاءات', dv_otherDeductions:'خصومات أخرى', dv_other:'أخرى', dv_joiners:'منضمون', dv_leavers:'مغادرون',
   fl_joiner:'منضم', fl_returner:'عائد', fl_leaver:'مغادر', fl_net_up:'صافي أعلى', fl_net_down:'صافي أقل', fl_deductions_spike:'قفزة خصومات', fl_package_change:'تغير الراتب', fl_new_line:'بند جديد', fl_gone_line:'بند اختفى', fl_net_zero:'صافي صفر', fl_one_off:'مكافأة', fl_absence:'غياب', fl_off_package:'يختلف عن العقد', fl_paid_inactive:'مدفوع وهو موقوف'
 });
-Object.assign(T.en, {
+Object.assign(T.en, { vsOpenSlip:'Open the payslip',
   vsTitle:'Combined payroll sheet', vsLead:'Every sponsor in one sheet for the month, with every filter, then the months aggregated by sponsor. The download has the full sheet and one sheet per sponsor.',
   vsMonth:'Month', vsMonths:'Months in the table', vsSearch:'Search: name, employee no. or ID / iqama', vsAll:'All', vsClear:'Clear filters', vsExcel:'Download full report (Excel)',
   vsSponsor:'Sponsor', vsDept:'Department', vsPos:'Position', vsLoc:'Location', vsCity:'City', vsNat:'Nationality', vsSaudi:'Saudi / non-Saudi', vsCat:'Category', vsLevel:'Management level', vsStatus:'Status',
@@ -300,14 +300,14 @@ function sheetSection(body){
       '<h3 class="vs-h">' + t('vsSheet') + ' · ' + t('vsShown').replace('{n}', rows.length).replace('{t}', all.length) + '</h3><div class="vs-wrap"><table class="vs-tbl"><thead><tr>' + th('sponsor', t('vsSponsor')) + th('empNo', t('vsEmpNo')) + th('name', t('vsName')) + th('idNo', t('vsId')) +
         th('department', t('vsDept')) + th('title', t('vsPos')) + th('location', t('vsLoc')) + th('city', t('vsCity')) + th('nationality', t('vsNat')) +
         rowCols.map(function(c){ return th(c, colLabel(c), 'n'); }).join('') + '</tr></thead><tbody>' +
-        rows.map(function(x){ return '<tr><td>' + esc(x.sponsor) + '</td><td dir="ltr">' + esc(x.empNo) + '</td><td>' + esc(x.name) + '</td><td dir="ltr">' + esc(x.idNo) + '</td><td>' + esc(x.department) + '</td><td>' + esc(x.title) + '</td><td>' + esc(x.location) + '</td><td>' + esc(x.city) + '</td><td>' + esc(x.nationality) + '</td>' +
+        rows.map(function(x){ var sl = function(txt, ltr){ return x.slipKey ? '<button type="button" class="pt-slip" data-slip="' + esc(x.slipKey) + '" title="' + t('vsOpenSlip') + '"' + (ltr ? ' dir="ltr"' : '') + '>' + esc(txt) + '</button>' : esc(txt); }; return '<tr><td>' + esc(x.sponsor) + '</td><td dir="ltr">' + sl(x.empNo, true) + '</td><td>' + sl(x.name) + '</td><td dir="ltr">' + esc(x.idNo) + '</td><td>' + esc(x.department) + '</td><td>' + esc(x.title) + '</td><td>' + esc(x.location) + '</td><td>' + esc(x.city) + '</td><td>' + esc(x.nationality) + '</td>' +
           rowCols.map(function(c){ return colCell(x, c); }).join('') + '</tr>'; }).join('') +
         '</tbody><tfoot><tr><td colspan="9">' + t('vsTotal') + '</td>' + rowCols.map(function(c){ return colFoot(rows, c); }).join('') + '</tr></tfoot></table></div>';
     $('#vsM', top).onchange = function(){ PS.month = this.value; load(); };
     $('#vsN', el).onchange = function(){ PS.n = +this.value; load(); };
     $('#vsMet', el).onchange = function(){ PS.metric = this.value; draw(); };
     $$('[data-s]', el).forEach(function(h){ h.onclick = function(){ if (PS.sort === h.dataset.s) PS.dir = -PS.dir; else { PS.sort = h.dataset.s; PS.dir = 1; } draw(); }; });
-    $$('[data-sp]', el).forEach(function(tr){ tr.onclick = function(){ PS.f.sponsor = [tr.dataset.sp]; draw(); }; });
+    $$('[data-sp]', el).forEach(function(tr){ tr.onclick = function(){ PS.f.sponsor = [tr.dataset.sp]; draw(); }; }); wireSlips(el);
     $('#vsX', top).onclick = function(){ exportSheet(rows, lineKeys, sps, pivMonths, cells, live); };
   }
   function exportSheet(rows, lineKeys, sps, pivMonths, cellsNow, live){

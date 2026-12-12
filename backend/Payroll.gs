@@ -1716,7 +1716,7 @@ function api_payrollPivot(req, me) {
     if (run.month === detail) {
       var e = emps[x.empId] || {}, d = depts[e.departmentId];
       rows.push({ sponsor: sp, empNo: String(e.empNo || ''), name: e.name || '', department: (d && (d.nameAr || d.nameEn)) || e.department || '', location: e.workLocation || '',
-        title: e.title || '', nationality: e.nationality || '', saudi: bool_(e.isSaudi), status: e.status || '', city: cityOf_(e.workLocation, cityMap).city, employmentType: e.employmentType || '', hireDate: String(e.hireDate || '').slice(0, 10), idNo: String((privOf[x.empId] || {}).nationalId || (privOf[x.empId] || {}).borderNo || ''), run: run.ref, slip: x.ref || '', days: Number(x.paidDays) || 0,
+        title: e.title || '', nationality: e.nationality || '', saudi: bool_(e.isSaudi), status: e.status || '', city: cityOf_(e.workLocation, cityMap).city, employmentType: e.employmentType || '', hireDate: String(e.hireDate || '').slice(0, 10), idNo: String((privOf[x.empId] || {}).nationalId || (privOf[x.empId] || {}).borderNo || ''), run: run.ref, slip: x.ref || '', slipKey: run.id + '.' + x.id, days: Number(x.paidDays) || 0,
         gross: r2_(x.gross), deductions: r2_(x.deductions), net: r2_(x.net), gosiEmployee: r2_(x.gosiEmployee), gosiEmployer: r2_(x.gosiEmployer), lines: mine });
     }
   });
