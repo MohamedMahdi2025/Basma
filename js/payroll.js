@@ -176,8 +176,8 @@ function slipHtml(s){
 }
 
 /** The payslip on paper: the shared A4 document kit, bilingual labels, amount in words, company cost, verification QR. */
-function printSlip(s, who){
-  if (!window.Doc) { loadScript('js/doc.js').then(function(){ printSlip(s, who); }); return; }
+function printSlip(s, who, acc){
+  if (!window.Doc) { loadScript('js/doc.js').then(function(){ printSlip(s, who, acc); }); return; }
   var lang = S.lang === 'en' ? 'en' : 'ar', other = lang === 'en' ? 'ar' : 'en', e = s.emp || who || {}, info = s.info || {}, g = info.gosi || {}, eos = info.eos || {};
   var bi = function(k){ return Doc.bi((T.ar[k] || k), (T.en[k] || k), lang); };
   var lb = function(l){ return Doc.bi(labIn(l, 'ar'), labIn(l, 'en'), lang); };
@@ -213,12 +213,26 @@ function printSlip(s, who){
     'section.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}' +
     '.eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:8px;background:var(--g-F4F7F5,#F4F7F5);border-radius:12px;padding:12px 16px}.eq i{font-style:normal;font-size:16pt;color:#8F8878}' +
     '.eq > div > span{display:block;font-size:8pt;color:#6B786D}.eq b{font-size:13pt}.eq .net b{color:var(--g-2F5134,#2F5134);font-size:15pt}';
+  // all payslips of a run in one document (2026-12-13): each slip is collected and printed on its own page by printRunSlips
+  if (acc) { acc.push({ title: T[lang].psTitle.replace('{m}', monthName(s.month)), who: e.name || '', no: e.empNo || '', ref: s.ref, body: body, css: css }); return; }
   Doc.open({ lang: lang, kind: T[lang].psKind, title: T[lang].psTitle.replace('{m}', monthName(s.month)), ref: s.ref, body: body, extraCss: css,
     qr: 'PS|' + s.ref + '|' + (e.empNo || '') + '|' + s.month + '|' + Number(s.net).toFixed(2), by: S.me ? S.me.name : '',
     footnote: T[lang].psFoot, signatures: [bi('psSignHr'), bi('psSignPay'), bi('psSignEmp')] });
 }
 
 // ---------------- "ملفي": my payslips ----------------
+/** Every payslip of a run (or of the rows the sheet shows) in one A4 document, one payslip per page. */
+function printRunSlips(slips, run){
+  if (!window.Doc) { loadScript('js/doc.js').then(function(){ printRunSlips(slips, run); }); return; }
+  if (!slips.length) return;
+  var lang = S.lang === 'en' ? 'en' : 'ar', acc = [];
+  slips.forEach(function(s){ printSlip(s, null, acc); });
+  var body = acc.map(function(x, i){ return '<section class="slp' + (i ? ' brk' : '') + '"><h2 class="slp-h">' + Doc.esc(x.who) + ' <span class="num">' + Doc.esc(x.no) + '</span><small class="num">' + Doc.esc(x.ref || '') + '</small></h2>' + x.body + '</section>'; }).join('');
+  Doc.open({ lang: lang, kind: T[lang].psKind, title: T[lang].psAllTitle.replace('{m}', monthName(run.month)).replace('{n}', acc.length), ref: run.ref, body: body,
+    extraCss: acc[0].css + '.slp.brk{break-before:page;page-break-before:always}.slp-h{font-size:13pt;margin:8px 0 10px;display:flex;gap:10px;align-items:baseline}.slp-h small{font-size:9pt;color:#6B786D;margin-inline-start:auto}',
+    by: S.me ? S.me.name : '', footnote: T[lang].psFoot });
+}
+
 function myCard(el, me){
   apiFresh('mySlips', {}, function(r){
     if (!el.isConnected) return;
@@ -231,9 +245,9 @@ function myCard(el, me){
   });
 }
 // ---------------- the payslip: a full page (#pay/slips/~slip/me.<id>, HR: ~slip/<runId>.<slipId>) ----------------
-Object.assign(T.ar, { psPrevEmp:'الموظف السابق', psNextEmp:'الموظف التالي', psPageLead:'صافي الراتب وتفاصيله وتكلفة الشركة', psSplit:'من الإجمالي إلى الصافي', psNetShare:'الصافي', psDedShare:'الخصومات', psTrend:'صافي آخر الأشهر', psPrev:'الشهر السابق', psNext:'الشهر التالي',
+Object.assign(T.ar, { psfCount:'{n} قسيمة', psfTitle:'قسائم موظف عبر كل الأشهر', psfHint:'اكتب الرقم الوظيفي أو الاسم', psfMonth:'الشهر', psfGroup:'المجموعة', psfNoSlips:'لا توجد قسائم لهذا الموظف', ptOnly:'عرض', ptOnlyAll:'كل الموظفين', ptOnlyDed:'لديهم استقطاعات', ptOnlyAdd:'لديهم إضافات (عمل إضافي، مكافآت…)', ptOnlyWarn:'لديهم ملاحظات', ptOnlyPart:'شهر جزئي', psAllTitle:'قسائم رواتب شهر {m} ({n})', ptPrintAll:'طباعة القسائم', ptPrintAllHint:'تطبع قسائم الموظفين الظاهرين في الجدول، كل قسيمة في صفحة', psPrevEmp:'الموظف السابق', psNextEmp:'الموظف التالي', psPageLead:'صافي الراتب وتفاصيله وتكلفة الشركة', psSplit:'من الإجمالي إلى الصافي', psNetShare:'الصافي', psDedShare:'الخصومات', psTrend:'صافي آخر الأشهر', psPrev:'الشهر السابق', psNext:'الشهر التالي',
   psVsPrev:'عن الشهر السابق', psNotFound:'لم نجد هذه القسيمة، أو لا تملك صلاحية عرضها.', psLoading:'جار تحميل القسيمة' });
-Object.assign(T.en, { psPrevEmp:'Previous employee', psNextEmp:'Next employee', psPageLead:'Net pay, its lines and the company cost', psSplit:'From gross to net', psNetShare:'Net', psDedShare:'Deductions', psTrend:'Net over recent months', psPrev:'Previous month', psNext:'Next month',
+Object.assign(T.en, { psfCount:'{n} payslips', psfTitle:'One employee\'s payslips, every month', psfHint:'Type an employee number or name', psfMonth:'Month', psfGroup:'Group', psfNoSlips:'No payslips for this employee', ptOnly:'Show', ptOnlyAll:'Everyone', ptOnlyDed:'With deductions', ptOnlyAdd:'With additions (overtime, bonus…)', ptOnlyWarn:'With notes', ptOnlyPart:'Part month', psAllTitle:'Payslips for {m} ({n})', ptPrintAll:'Print payslips', ptPrintAllHint:'Prints the payslips of the people shown in the table, one per page', psPrevEmp:'Previous employee', psNextEmp:'Next employee', psPageLead:'Net pay, its lines and the company cost', psSplit:'From gross to net', psNetShare:'Net', psDedShare:'Deductions', psTrend:'Net over recent months', psPrev:'Previous month', psNext:'Next month',
   psVsPrev:'vs previous month', psNotFound:'This payslip was not found, or you cannot see it.', psLoading:'Loading the payslip' });
 /** Reopen from the URL: "me.<slipId>" (my own) or "<runId>.<slipId>" (HR, from a run). */
 function openSlipRef(arg){
@@ -655,17 +669,36 @@ function section(body){
         '<b class="pv-grp"><bdi dir="auto">' + esc(gname(x)) + '</bdi></b><small class="pv-ref"><bdi>' + esc(x.ref) + '</bdi> · ' + plural(tt.headcount || 0, 'people') + '</small>' +
         '<dl class="pv-fig"><div><dt>' + t('pvTotAdd') + '</dt><dd class="num">' + money(tt.gross) + '</dd></div><div><dt>' + t('pvTotDed') + '</dt><dd class="num">' + money(dd) + '</dd></div>' +
         '<div class="pv-netf"><dt>' + t('prNet') + '</dt><dd class="num">' + money(tt.net) + '</dd></div></dl></button>'; };
-    el.innerHTML = (done && window.Viz && rows.length ? listDash(rows) : '') + (rows.length ? '<div class="pv-reg">' + Object.keys(byM).sort().reverse().map(function(m){ var rs = byM[m];
+    el.innerHTML = (done ? personFindHtml() : '') + (done && window.Viz && rows.length ? listDash(rows) : '') + (rows.length ? '<div class="pv-reg">' + Object.keys(byM).sort().reverse().map(function(m){ var rs = byM[m];
       return '<section class="pv-month"><header><h3>' + esc(monthName(m)) + '</h3><span>' + plural(tot(rs, 'headcount'), 'people') + ' · ' + t('pvMonthTot') + ' <b class="num">' + money(tot(rs, 'net')) + '</b></span></header>' +
         '<div class="pv-runs">' + rs.map(card).join('') + '</div></section>'; }).join('') + '</div>'
       : '<div class="empty">' + ph('money') + '<b>' + t(done ? 'prEmptyDone' : 'prEmptyPrep') + '</b></div>');
     if (window.Viz) Viz.wire(el);
     $$('[data-run]', el).forEach(function(x){ x.onclick = function(){ S.prRun = x.dataset.run; section(body); }; });
+    if (done) personFind(el);
   });
   if (!done) eosBox($('#prEos', body));
 }
 
 /** The payroll over time: net and headcount per run, and what changed since the previous one. */
+/** Approved payroll: find one person's payslips across every month (2026-12-13, owner: easy access). */
+function personFindHtml(){
+  return '<section class="pv-card pf-find"><h3 class="pv-h3">' + ph('magnifying-glass') + t('psfTitle') + '</h3><label class="pt-q">' + ph('identification-card') +
+    '<input type="search" id="pfQ" placeholder="' + t('psfHint') + '" aria-label="' + t('psfTitle') + '" autocomplete="off"></label><div id="pfOut" aria-live="polite"></div></section>';
+}
+function personFind(el){
+  var q = $('#pfQ', el), out = $('#pfOut', el), timer = 0, seq = 0; if (!q) return;
+  q.oninput = function(){ clearTimeout(timer); var v = q.value.trim(); if (v.length < 2) { out.innerHTML = ''; return; }
+    timer = setTimeout(function(){ var my = ++seq; out.innerHTML = '<p class="pv-hint">' + t('psLoading') + '</p>';
+      api('payrollPersonSlips', { q: v }, true).then(function(r){ if (my !== seq) return; if (!r.ok) { out.innerHTML = '<p class="err">' + esc(errText(r.error)) + '</p>'; return; }
+        if (!r.people.length) { out.innerHTML = '<p class="pv-hint">' + t('ptNone') + '</p>'; return; }
+        out.innerHTML = r.people.map(function(p){ return '<div class="pf-p"><h4><bdi dir="auto">' + esc(p.name) + '</bdi> <span class="num" dir="ltr">' + esc(p.empNo) + '</span><small>' + t('psfCount').replace('{n}', p.slips.length) + '</small></h4>' +
+          (p.slips.length ? '<div class="pt-wrap"><table class="pt"><thead><tr><th>' + t('psfMonth') + '</th><th>' + t('psfGroup') + '</th><th class="a">' + t('pvDays') + '</th><th class="a">' + t('pvTotAdd') + '</th><th class="a">' + t('pvTotDed') + '</th><th class="a">' + t('prNet') + '</th><th></th></tr></thead><tbody>' +
+            p.slips.map(function(s){ return '<tr data-ps="' + esc(s.runId + '.' + s.id) + '" tabindex="0" title="' + t('ptOpen') + '"><td>' + esc(monthName(s.month)) + (s.status !== 'locked' ? ' <span class="pv-st pv-' + esc(s.status) + '">' + t('pr_' + s.status) + '</span>' : '') + '</td><td>' + esc(s.group || '-') + '</td><td class="a">' + s.days + '</td><td class="a">' + acct(s.gross) + '</td><td class="a">' + acct(s.deductions) + '</td><td class="a net"><b>' + acct(s.net) + '</b></td><td class="pt-go"><button type="button" class="pt-slip" tabindex="-1">' + t('ptOpen') + '</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="pv-hint">' + t('psfNoSlips') + '</p>') + '</div>'; }).join('');
+        $$('tr[data-ps]', out).forEach(function(tr){ var go = function(){ openSlipRef(tr.dataset.ps); }; tr.onclick = go; tr.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+      }); }, 300); };
+}
+
 function listDash(rows){
   var drafts0 = rows.filter(function(x){ return x.status === 'draft'; }).length, mm = {};
   rows.forEach(function(x){ var m = mm[x.month] = mm[x.month] || { month: x.month, status: 'locked', totals: { net: 0, gross: 0, gosiEmployer: 0, headcount: 0 } }; ['net', 'gross', 'gosiEmployer', 'headcount'].forEach(function(k){ m.totals[k] += Number(x.totals[k]) || 0; }); if (x.status === 'draft') m.status = 'draft'; });
@@ -764,7 +797,7 @@ function inOrder(ls){ return ls.slice().sort(function(a, b){ return pRank(a.kind
 function regKey(l){ var lb = String(l.label || '').trim(), split = lb && !l.ref && l.code !== 'basic' && l.code !== 'gosi' && l.code !== 'overtime';
   return (l.kind === 'deduction' ? 'd:' : 'e:') + l.code + (split ? ':' + lb.replace(/:/g, ' ') : ''); }
 function slipTable(box, r, run){
-  var st = { q: '', dept: '', k: 'name', up: true };
+  var st = { q: '', dept: '', only: '', k: 'name', up: true }, shown = [];
   var dn = function(s){ return (s.emp && (s.emp.deptName || s.emp.department)) || '-'; };
   var keys = {};
   var rows = r.slips.map(function(s){
@@ -787,7 +820,8 @@ function slipTable(box, r, run){
   var zone = function(i){ return i < 3 ? '' : i < 3 + nAdd ? ' z-add' : i < 3 + nAdd + nDed ? ' z-ded' : ''; };
   box.innerHTML = '<div class="pt-bar"><label class="pt-q">' + ph('magnifying-glass') + '<input type="search" id="ptQ" placeholder="' + t('ptSearch') + '" aria-label="' + t('ptSearch') + '"></label>' +
     (dk.length > 1 ? '<select id="ptD" aria-label="' + t('ptDept') + '"><option value="">' + t('ptAllDept') + '</option>' + dk.map(function(d){ return '<option value="' + esc(d) + '">' + esc(d) + ' (' + depts[d] + ')</option>'; }).join('') + '</select>' : '') +
-    '<span class="pt-count" id="ptN"></span></div><div class="pt-wrap"><table class="pt pt-reg"><thead>' + grpRow + '<tr>' +
+    '<select id="ptO" aria-label="' + t('ptOnly') + '"><option value="">' + t('ptOnlyAll') + '</option><option value="ded">' + t('ptOnlyDed') + '</option><option value="add">' + t('ptOnlyAdd') + '</option><option value="warn">' + t('ptOnlyWarn') + '</option><option value="part">' + t('ptOnlyPart') + '</option></select>' +
+    '<span class="pt-count" id="ptN"></span><button type="button" class="btn btn-line btn-sm" id="ptPrint" title="' + t('ptPrintAllHint') + '">' + ph('printer') + t('ptPrintAll') + '</button></div><div class="pt-wrap"><table class="pt pt-reg"><thead>' + grpRow + '<tr>' +
     cols.map(function(c, i){ return '<th data-k="' + esc(c[0]) + '" class="' + (c[2] === 't' ? '' : 'a') + (c[2] === 'g' || c[2] === 'net' ? ' tot' : '') + (i === 0 ? ' stick' : '') + zone(i) + '">' + esc(c[1]) + '</th>'; }).join('') +
     '<th>' + t('prWarn') + '</th><th aria-label="' + t('ptOpen') + '"></th></tr></thead><tbody id="ptB"></tbody><tfoot id="ptF"></tfoot></table></div>';
   var body = $('#ptB', box), foot = $('#ptF', box);
@@ -797,8 +831,11 @@ function slipTable(box, r, run){
     if (k === 'dept') return '<td class="dp">' + esc(x.dept) + '</td>';
     if (c[2] === 'n') return '<td class="a' + zone(i) + '">' + (v || 0) + '</td>';
     return '<td class="a' + (c[2] === 'g' ? ' tot' : '') + (c[2] === 'net' ? ' net' : '') + zone(i) + '">' + acct(v || 0) + '</td>'; };
+  // quick filters (2026-12-13): people with deductions, with additions beyond the fixed package, with notes, or paid part of the month
+  var onlyOk = function(x){ var o = st.only; if (!o) return true; if (o === 'ded') return x.ded > 0; if (o === 'warn') return (x.s.warnings || []).length > 0; if (o === 'part') return x.days > 0 && x.days < 30;
+    if (o === 'add') return (x.s.lines || []).some(function(l){ return l.kind === 'earning' && ['basic', 'housing', 'transport', 'allowance'].indexOf(l.code) < 0 && Number(l.amount) > 0; }); return true; };
   function draw(){
-    var q = st.q.trim().toLowerCase(), list = rows.filter(function(x){ return (!st.dept || x.dept === st.dept) && (!q || x.name.toLowerCase().indexOf(q) >= 0 || x.no.toLowerCase().indexOf(q) >= 0); });
+    var q = st.q.trim().toLowerCase(), list = rows.filter(function(x){ return (!st.dept || x.dept === st.dept) && (!q || x.name.toLowerCase().indexOf(q) >= 0 || x.no.toLowerCase().indexOf(q) >= 0) && onlyOk(x); });
     list.sort(function(a, b){ var A = a[st.k] || 0, B = b[st.k] || 0, c = typeof A === 'number' && typeof B === 'number' ? A - B : String(a[st.k] || '').localeCompare(String(b[st.k] || ''), st.k === 'no' ? 'en' : 'ar', { numeric: true }); return st.up ? c : -c; });
     body.innerHTML = list.length ? list.map(function(x){
       return '<tr data-s="' + esc(x.s.id) + '" tabindex="0" title="' + t('ptOpen') + '">' + cols.map(function(c, i){ return cell(x, c, i); }).join('') +
@@ -808,12 +845,14 @@ function slipTable(box, r, run){
     foot.innerHTML = '<tr>' + cols.map(function(c, i){ if (i === 0) return '<td class="stick">' + t('ptTotal') + ' <small>(' + list.length + ' ' + t('ptPeople') + ')</small></td>';
       if (c[2] === 't' || c[2] === 'n') return '<td' + (zone(i) ? ' class="' + zone(i).trim() + '"' : '') + '></td>';
       return '<td class="a' + (c[2] === 'g' ? ' tot' : '') + (c[2] === 'net' ? ' net' : '') + zone(i) + '">' + acct(sum(c[0])) + '</td>'; }).join('') + '<td colspan="2"></td></tr>';
-    $('#ptN', box).textContent = t('ptShown') + ' ' + list.length + ' ' + t('ptOf') + ' ' + rows.length;
+    $('#ptN', box).textContent = t('ptShown') + ' ' + list.length + ' ' + t('ptOf') + ' ' + rows.length; shown = list;
     $$('thead th[data-k]', box).forEach(function(th){ th.classList.toggle('on', th.dataset.k === st.k); th.classList.toggle('up', th.dataset.k === st.k && st.up); });
     $$('tr[data-s]', body).forEach(function(tr){ var go = function(){ var seq = list.map(function(x){ return x.s; }); openSlip(r.slips.filter(function(s){ return s.id === tr.dataset.s; })[0], null, { run: run, list: seq }); };
       tr.onclick = go; tr.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   }
   $('#ptQ', box).oninput = function(){ st.q = this.value; draw(); };
+  $('#ptO', box).onchange = function(){ st.only = this.value; draw(); };
+  $('#ptPrint', box).onclick = function(){ printRunSlips(shown.map(function(x){ return x.s; }), run); };
   if ($('#ptD', box)) $('#ptD', box).onchange = function(){ st.dept = this.value; draw(); };
   $$('thead th[data-k]', box).forEach(function(th){ th.onclick = function(){ var k = th.dataset.k; if (st.k === k) st.up = !st.up; else { st.k = k; st.up = !(th.classList.contains('a')); } draw(); }; });
   draw();

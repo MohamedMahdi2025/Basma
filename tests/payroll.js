@@ -404,5 +404,14 @@ console.log('Preparation wizard: nine steps in order (2026-11-24)');
   ok(call('3002', 'payrollPrepConfirm', { id: run.id, step: 'days', sig: 'x' }).error === 'not_found', 'a locked run takes no more confirmations');
 }
 
+// One person's payslips across every month (2026-12-13)
+{
+  const r = call('3002', 'payrollPersonSlips', { q: '5004' });
+  const p = r.ok && r.people.filter(x => x.empNo === '5004')[0];
+  ok(p && p.slips.length > 0 && p.slips.every((s, i, a) => !i || a[i - 1].month >= s.month) && p.slips.every(s => s.id && s.runId && s.month), 'payroll finds one person\'s payslips, newest first, each with its run', r.error || r);
+  ok(call('3002', 'payrollPersonSlips', { q: 'a' }).error === 'bad_request', 'the search needs two characters');
+  ok(call('5004', 'payrollPersonSlips', { q: '5004' }).error === 'forbidden', 'an employee cannot search payslips');
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

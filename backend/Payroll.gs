@@ -2321,3 +2321,27 @@ function api_leaveClearanceList(req, me) {
       clearance: c ? { id: c.id, ref: c.ref, status: c.status, net: Number(c.net) || 0 } : null }; });
   return { ok: true, leaves: leaves, rows: cl.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).map(function (c) { return lcPublic_(c, emps); }), me: me.id, canApprove: canApprovePayroll_(me) };
 }
+
+/**
+ * One person's payslips across every month (2026-12-13, owner: "easy access" on approved payroll): search by employee number or
+ * name (2+ characters), up to 20 people; for each, every payslip in a run this user may open (pay group access as payrollList),
+ * newest first. Payroll staff only.
+ */
+function api_payrollPersonSlips(req, me) {
+  if (!canPayroll_(me)) fail_('forbidden');
+  var q = String(req.q || '').trim().toLowerCase(); if (q.length < 2 || q.length > 60) fail_('bad_request');
+  var groups = payGroups_(), runs = {}, gname = {};
+  readAll_(SHEETS.PGRP).forEach(function (g) { gname[g.id] = g; });
+  readAll_(SHEETS.RUN).forEach(function (r) { if (r.status !== 'cancelled' && runAccess_(me, r, groups)) runs[r.id] = r; });
+  var people = readAll_(SHEETS.EMP).filter(function (e) { return String(e.empNo || '').toLowerCase() === q || String(e.empNo || '').toLowerCase().indexOf(q) === 0 || String(e.name || '').toLowerCase().indexOf(q) >= 0 || String(e.nameEn || '').toLowerCase().indexOf(q) >= 0; }).slice(0, 20);
+  var byEmp = {}; people.forEach(function (e) { byEmp[e.id] = []; });
+  readAll_(SHEETS.SLIP).forEach(function (s) {
+    var run = runs[s.runId]; if (!run || !byEmp[s.empId]) return;
+    var g = gname[run.payGroupId];
+    byEmp[s.empId].push({ id: s.id, runId: run.id, ref: s.ref || '', month: String(run.month || s.month || ''), status: run.status, group: g ? (g.nameAr || g.nameEn || '') : '',
+      gross: r2_(s.gross), deductions: r2_(s.deductions), net: r2_(s.net), days: Number(s.paidDays) || 0 });
+  });
+  return { ok: true, people: people.map(function (e) {
+    return { empNo: String(e.empNo || ''), name: e.name || '', status: e.status || '', slips: byEmp[e.id].sort(function (a, b) { return a.month < b.month ? 1 : a.month > b.month ? -1 : 0; }) };
+  }) };
+}
