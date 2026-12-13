@@ -1610,6 +1610,26 @@ function api_payrollVarianceMonth(req, me) {
       slips: { cur: c0 ? c0.slips || [] : [], base: [].concat.apply([], bases.map(function (bb) { return bb[id] ? bb[id].slips || [] : []; })) },
       pkgNote: pk && flags.indexOf('package_change') >= 0 ? { from: String(pk.effectiveFrom || '').slice(0, 10), reason: String(pk.reason || '').slice(0, 200), by: ((emps[pk.approvedBy] || {}).name) || '' } : null });
   });
+  // control checks (owner 2026-12-13: a variance engine better than any other): the errors a payroll auditor looks for before approval,
+  // beside the month-on-month flags. paid_twice: more than one payslip this month; days_over: paid days (30-day basis, absence
+  // already out) above the month across all payslips; unusual_self: net far from the person's own last months (median and MAD, at least 4 months, not when a joiner or a
+  // package change explains it); peer_high / peer_low: net at least double or at most half the median of the same job title (5+ paid)
+  var mDays = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate(), med_ = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); var n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : 0; };
+  var peers = {}; all.forEach(function (x) { if (x.cur && x.cur.net > 0 && x.dims.title && x.dims.title !== '-') (peers[x.dims.title] = peers[x.dims.title] || []).push(x.cur.net); });
+  var peerMed = {}; Object.keys(peers).forEach(function (k) { if (peers[k].length >= 5) peerMed[k] = med_(peers[k]); });
+  all.forEach(function (x) {
+    if (!x.cur) return; var add = function (fl, sc) { if (x.flags.indexOf(fl) < 0) { x.flags.push(fl); x.score += sc; } };
+    if ((x.slips.cur || []).length > 1) add('paid_twice', 40);
+    if ((Number(x.cur.days) || 0) > Math.max(30, mDays) + 0.5) add('days_over', 25);
+    var past = x.hist.slice(0, 11).filter(function (v) { return v != null; });
+    if (past.length >= 4 && x.flags.indexOf('package_change') < 0 && x.flags.indexOf('joiner') < 0 && x.flags.indexOf('returner') < 0) {
+      var m0 = med_(past), mad = med_(past.map(function (v) { return Math.abs(v - m0); })), gap = Math.abs(x.cur.net - m0);
+      if (gap >= minAmt && gap > Math.max(3 * 1.4826 * mad, Math.abs(m0) * 0.1)) { add('unusual_self', 15); x.usual = r2_(m0); }
+    }
+    var pm = peerMed[x.dims.title];
+    if (pm && Math.abs(x.cur.net - pm) >= minAmt) { if (x.cur.net >= pm * 2) add('peer_high', 10); else if (x.cur.net <= pm / 2) add('peer_low', 10); if (x.flags.indexOf('peer_high') >= 0 || x.flags.indexOf('peer_low') >= 0) x.peerMedian = r2_(pm); }
+    x.score = Math.round(x.score);
+  });
   // filters; the counts beside each option follow every other filter (varFilter_)
   var VF = varFilter_(req.filters), f = VF.f, dimPass = function (dd) { return VF.pass({ dims: dd, name: '', empNo: '' }); };
   var flagCount = {}; all.forEach(function (x) { if (VF.pass(x, 'flags')) x.flags.forEach(function (fl) { flagCount[fl] = (flagCount[fl] || 0) + 1; }); });
