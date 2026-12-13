@@ -259,7 +259,7 @@ function printLetter(o, file, win){
     '<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>';
   var w = win || window.open('', '_blank');
   if (!w) return toast(t('e_generic'));
-  w.document.open(); w.document.write(window.brandVarsCss ? String(html).replace(/<head>/i, '<head><style>' + brandVarsCss() + '</style>') : html); w.document.close(); if (window.docBar) docBar(w);
+  w.document.open(); w.document.write(window.brandVarsCss ? String(html).replace(/<head>/i, '<head><style>' + brandVarsCss() + '</style>').replace(/<\/head>/i, '<style>' + (window.docLayerCss ? docLayerCss() : '') + '</style></head>') : html); w.document.close(); if (window.docBar) docBar(w);
 }
 
 /** Print a letter whose file must still be fetched: the window opens now, inside the tap, and is filled when the file arrives. */

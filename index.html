@@ -4901,6 +4901,9 @@ function brandRedraw(){ try { if (typeof paintMarks === 'function') paintMarks()
 function cssv(k){ return (getComputedStyle(document.documentElement).getPropertyValue(k) || '').trim(); }
 function setThemeMeta(){ var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', cssv('--pine') || '#1C2A1F'); }
 /** The palette as CSS, for printed documents opened in their own window. */
+/** Document design v2 for every printed paper that builds its own page (reports, letters, registers, settlements): appended last in the head so it wins over the module's own print styles. */
+function docLayerCss(){ return 'body{color:#1A1F1C}table{border-collapse:separate!important;border-spacing:0!important}table th{background:color-mix(in srgb,var(--brand,#2F5134) 7%,#fff)!important;color:#1A1F1C!important;font-weight:700!important;border:0!important;border-bottom:1px solid #E3E6E2!important}table td{border-left:0!important;border-right:0!important;border-top:0!important;border-bottom:1px solid #F0F2EF!important}table tr:nth-child(even) td{background:none}table tfoot td{background:color-mix(in srgb,var(--brand,#2F5134) 5%,#fff)!important;border-top:1px solid #D9DDD8!important;font-weight:700}td.n,td.num,.num{font-feature-settings:"tnum" 1,"lnum" 1}h1{letter-spacing:-.015em}'; }
+window.docLayerCss = docLayerCss;
 function brandVarsCss(){ var el = document.getElementById('brandTheme'); if (el) return el.textContent; return ':root{' + BRAND_VARS.map(function(k){ var v = cssv(k); return v ? k + ':' + v + ';' : ''; }).join('') + '}'; }
 /** The dominant strong colour of a logo (for the "use the logo's colour" suggestion). */
 /** The logo's main colour and a second one at least 40 degrees of hue away (or ''), ignoring white, black, greys and

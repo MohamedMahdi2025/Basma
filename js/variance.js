@@ -995,7 +995,7 @@ function lcPrint(c){
     '.lc-facts span{display:inline-block;margin-inline-end:16px}.sig{display:flex;gap:24px;margin-top:48px}.sig div{flex:1;border-top:1px solid #111;padding-top:6px;font-size:12px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--brand,#333);padding-bottom:12px;margin-bottom:16px}header img{height:56px}.vp-warn,.sm-note{font-size:12px;color:#555}</style></head><body>' +
     '<header><div><h1>' + t('lcTitle') + ' · <bdi>' + esc(c.ref) + '</bdi></h1><div>' + esc(coName()) + '</div><div>' + esc(c.emp.name) + ' · ' + esc(c.emp.empNo) + ' · ' + t('lcSt_' + c.status) + '</div></div><img src="' + logoInk() + '" alt=""></header>' +
     lcBody(c.quote).replace(/<i class="ph[^"]*"[^>]*><\/i>/g, '') + '<div class="sig"><div>' + t('lcSign') + '</div><div>' + t('lcSignHr') + (c.preparedBy ? ': ' + esc(c.preparedBy) : '') + '</div><div>' + t('lcSignPay') + (c.approvedBy ? ': ' + esc(c.approvedBy) : '') + '</div></div></body></html>';
-  w.document.open(); w.document.write(window.brandVarsCss ? html.replace(/<head>/i, '<head><style>' + brandVarsCss() + '</style>') : html); w.document.close(); setTimeout(function(){ try { w.print(); } catch (e) {} }, 400);
+  w.document.open(); w.document.write(window.brandVarsCss ? html.replace(/<head>/i, '<head><style>' + brandVarsCss() + '</style>').replace(/<\/head>/i, '<style>' + (window.docLayerCss ? docLayerCss() : '') + '</style></head>') : html); w.document.close(); setTimeout(function(){ try { w.print(); } catch (e) {} }, 400);
 }
 function clearanceSection(body){
   vpCss();

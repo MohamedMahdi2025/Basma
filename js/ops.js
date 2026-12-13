@@ -1089,7 +1089,7 @@ function printCertificate(c){
       '<footer>' + t('ceVerify') + ' <bdi>' + esc(c.ref) + '</bdi></footer>' +
       '<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>';
     if (w.closed) return;
-    w.document.open(); w.document.write(window.brandVarsCss ? String(html).replace(/<head>/i, '<head><style>' + brandVarsCss() + '</style>') : html); w.document.close(); if (window.docBar) docBar(w);
+    w.document.open(); w.document.write(window.brandVarsCss ? String(html).replace(/<head>/i, '<head><style>' + brandVarsCss() + '</style>').replace(/<\/head>/i, '<style>' + (window.docLayerCss ? docLayerCss() : '') + '</style></head>') : html); w.document.close(); if (window.docBar) docBar(w);
   };
   if (window.HrDirLoad) HrDirLoad(fill); else fill([]);
 }
