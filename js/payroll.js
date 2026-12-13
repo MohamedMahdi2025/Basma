@@ -227,9 +227,9 @@ function printRunSlips(slips, run){
   if (!slips.length) return;
   var lang = S.lang === 'en' ? 'en' : 'ar', acc = [];
   slips.forEach(function(s){ printSlip(s, null, acc); });
-  var body = acc.map(function(x, i){ return '<section class="slp' + (i ? ' brk' : '') + '"><h2 class="slp-h">' + Doc.esc(x.who) + ' <span class="num">' + Doc.esc(x.no) + '</span><small class="num">' + Doc.esc(x.ref || '') + '</small></h2>' + x.body + '</section>'; }).join('');
+  var body = acc.map(function(x, i){ return '<section class="slp' + (i ? ' brk' : '') + '" data-n="' + (i + 1) + ' / ' + acc.length + '"><h2 class="slp-h">' + Doc.esc(x.who) + ' <span class="num">' + Doc.esc(x.no) + '</span><small class="num">' + Doc.esc(x.ref || '') + '</small></h2>' + x.body + '</section>'; }).join('');
   Doc.open({ lang: lang, kind: T[lang].psKind, title: T[lang].psAllTitle.replace('{m}', monthName(run.month)).replace('{n}', acc.length), ref: run.ref, body: body,
-    extraCss: acc[0].css + '.slp.brk{break-before:page;page-break-before:always}.slp-h{font-size:13pt;margin:8px 0 10px;display:flex;gap:10px;align-items:baseline}.slp-h small{font-size:9pt;color:#6B786D;margin-inline-start:auto}',
+    extraCss: acc[0].css + '.slp.brk{break-before:page;page-break-before:always}.slp{position:relative}.slp-h{background:color-mix(in srgb,var(--brand) 8%,#fff);border:1px solid color-mix(in srgb,var(--brand) 25%,#fff);border-radius:10px;padding:8px 12px}@media screen{.slp.brk{margin-top:16mm;padding-top:12mm;border-top:2px dashed #B9BFB8}.slp.brk::before{content:attr(data-n);position:absolute;top:-9px;inset-inline-start:50%;transform:translateX(-50%);background:#fff;padding:0 10px;font-size:8pt;color:#6E766F;direction:ltr;unicode-bidi:isolate}}.slp-h{font-size:13pt;margin:8px 0 10px;display:flex;gap:10px;align-items:baseline}.slp-h small{font-size:9pt;color:#6B786D;margin-inline-start:auto}',
     by: S.me ? S.me.name : '', footnote: T[lang].psFoot });
 }
 
