@@ -62,5 +62,11 @@ ok(cg.cgParse('rgba(255, 255, 255, 0.78)')[3] === 0.78, 'reads alpha');
 const deep = [23, 63, 42, 1], ink = [74, 87, 78, 1];
 ok(cg.cgRatio(ink, deep) < 3 && cg.cgRatio([255, 255, 255, 1], deep) > 7, 'the case the owner saw (grey ink on the deep green sidebar) is caught and white fixes it');
 ok(/\.closest\('svg,\.sk,\[disabled\]/.test(html), 'the guard leaves charts, skeletons and disabled controls alone');
+// print is A4 with print-sized type (owner 2026-12-15)
+const has = (src, s) => src.indexOf(s) >= 0;
+ok(has(html, '@page{size:A4;margin:15mm 12mm 16mm}'), 'print is A4 with 15 / 12 mm margins');
+ok(has(html, 'size:A4 landscape') && has(html, 'r.cells.length > 10'), 'a table of more than 10 columns prints landscape');
+ok(has(html.replace(/\r/g, ''), '@media print{\n  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.v2-side,.v2-top'), 'the print block hides the app chrome with the strongest selector');
+ok(has(html, 'table{width:100%!important;min-width:0!important;max-width:100%!important;border-collapse:collapse!important;font-size:7.5pt'), 'tables print at 7.5pt inside the page width');
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

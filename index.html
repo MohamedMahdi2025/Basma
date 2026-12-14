@@ -844,8 +844,24 @@ body.v2-on .tblwrap{overflow-x:auto}
 /* print: a clean A4 page with a letterhead; the shell, buttons and motion are left out */
 .print-head{display:none}
 @media print{
-  @page{size:A4;margin:12mm 10mm 14mm}
+  @page{size:A4;margin:15mm 12mm 16mm}
   html,body{background:#fff!important;height:auto!important}
+  /* print-sized type (owner 2026-12-15): 10pt text, 8pt tables, 14pt page title, ink on white in either appearance */
+  html body.v2-on{font-size:10pt!important;line-height:1.45!important;color:#17221A!important;color-scheme:light}
+  body.v2-on :is(.page,.v2-area,.dp-panel) :is(p,li,dd,dt,label,small,span,b,a,div){font-size:inherit}
+  body.v2-on :is(h1,.v3-hero h1){font-size:14pt!important;line-height:1.3!important;margin:0 0 4mm!important}
+  body.v2-on :is(h2,h3,.vs-h,.pv-h3){font-size:11pt!important;line-height:1.3!important;margin:5mm 0 2mm!important;break-after:avoid}
+  body.v2-on table{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:8pt!important;line-height:1.3!important;table-layout:auto}
+  body.v2-on :is(th,td){padding:1.4mm 1.6mm!important;white-space:normal!important;position:static!important;background:#fff!important;color:#17221A!important;border-bottom:.2mm solid #C9C4B8!important}
+  body.v2-on thead th{background:#F1EEE6!important;font-weight:600!important;border-bottom:.35mm solid #8A8578!important}
+  body.v2-on tfoot td{font-weight:700!important;border-top:.35mm solid #8A8578!important;background:#F7F5EF!important}
+  body.v2-on thead{display:table-header-group}body.v2-on tfoot{display:table-footer-group}
+  body.v2-on :is(.vs-wrap,.pt-wrap,.tblwrap,.tw,.table-wrap){overflow:visible!important;max-height:none!important;border:0!important}
+  body.v2-on :is(.db-tile,.kpi,.stat,.pv-k) :is(b,.v){font-size:13pt!important}
+  body.v2-on :is(.db-tile,.kpi,.stat,.pv-k){padding:2.5mm 3mm!important;border:.2mm solid #C9C4B8!important;background:#fff!important;color:#17221A!important}
+  body.v2-on :is(.db-tile,.kpi,.stat,.pv-k) *{color:#17221A!important}
+  body.v2-on :is(.cf-bar,.vs-cfh,.vs-top,.pt-bar,select,input,.ps-why,.td-scs,.hm-dailyt,[data-cf]){display:none!important}
+  body.v2-on .num,body.v2-on [dir=ltr]{unicode-bidi:isolate}
   body.v2-on *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important;animation:none!important;transition:none!important}
   body.v2-on .app.v2{display:block!important;height:auto!important;overflow:visible!important;background:#fff!important}
   body.v2-on :is(.v2-side,.v2-top,.v2-bottom,.v2-views,.v2-scrim,.v2-menu,.loader,.toast,.update-bar,.dr-x,.btn,.mini,.hm-mini,.mf-go,.v2-seg,.hr-seg,.cp-seg,.db-tog,.rp-actions){display:none!important}
@@ -2755,6 +2771,41 @@ html body.v2-on ::selection{background:color-mix(in srgb,var(--brand) 24%,transp
 html[data-theme="dark"] body.v2-on.v2-on.v2-on.v2-on .v2-side{background:linear-gradient(180deg,var(--pine) 0%,#0B0F0C 100%)!important}
 html[data-theme="dark"] body.v2-on.v2-on.v2-on.v2-on :is(.pt-reg,.vs-tbl,.tbl,.pt) thead th{background:color-mix(in srgb,var(--brand) 18%,var(--card))!important;color:var(--ink)!important}
 html[data-theme="dark"] body.v2-on.v2-on.v2-on.v2-on #main :is(.hr-h h2,.pv-head h2,.pv-tt h2){color:var(--ink)!important}
+/* PRINT (owner 2026-12-15 "the print view with the margins and A4 size, with the font size"): the last word on paper, so every
+   design layer above loses here. A4 with 15/12 mm margins (landscape when a table is wider than a portrait line, set by printView),
+   10pt text, 7.5pt tables, letterhead first, no app chrome, ink on white in either appearance. */
+@media print{
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.v2-side,.v2-top,.v2-bottom,.v2-views,.v2-more,.v3-hero,.pg-head,.fp-head .crumb,.v2-ph,.v2-scrim,.v2-menu,.loader,.toast,.update-bar,.btn,.mini,.v2-seg,.hr-seg,.cp-seg,.db-tog,.rp-actions,.cf-bar,.vs-cfh,.vs-top,.pt-bar,select,input,.ps-why,.td-scs,.hm-dailyt,.hr-hint,.ps-nav,[data-print],.tk-bell,.v2-chip){display:none!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on{font-size:10pt!important;line-height:1.45!important;color:#17221A!important;background:#fff!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.v2-main,main,#main,.page,.v2-area,.dp-page,.dp-panel,.fp-page,.fp-grid,.fp-main){display:block!important;margin:0!important;padding:0!important;max-width:none!important;width:auto!important;background:#fff!important;border:0!important;box-shadow:none!important;overflow:visible!important;height:auto!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on .print-head{display:flex!important;align-items:center;gap:4mm;margin:0 0 5mm!important;padding:0 0 3mm!important;border-bottom:.5mm solid var(--brand)!important;background:#fff!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on .print-head img{height:12mm!important;width:auto}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on .print-head b{font-size:11pt!important;color:var(--brand)!important}html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on .print-head span{font-size:14pt!important;font-weight:600}html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on .print-head small{font-size:8pt!important;color:#5F6D63!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(h2,h3,.vs-h,.pv-h3,.hm-coh){font-size:11pt!important;line-height:1.3!important;margin:5mm 0 2mm!important;break-after:avoid;color:#17221A!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(p,li,dd,dt,label,small,span,b,div,td,th,a){font-size:inherit;letter-spacing:0!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on table{width:100%!important;min-width:0!important;max-width:100%!important;border-collapse:collapse!important;font-size:7.5pt!important;line-height:1.25!important;table-layout:auto!important;border:0!important;border-radius:0!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(th,td){padding:1.1mm 1.2mm!important;white-space:normal!important;overflow-wrap:anywhere;position:static!important;background:#fff!important;color:#17221A!important;border:0!important;border-bottom:.2mm solid #CFCABD!important;font-size:7.5pt!important;height:auto!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on td.n,html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on th.n{white-space:nowrap!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on thead th{background:#EFECE4!important;font-weight:700!important;border-bottom:.35mm solid #8A8578!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on tfoot td{font-weight:700!important;background:#F6F4EE!important;border-top:.35mm solid #8A8578!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on thead{display:table-header-group!important}html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on tfoot{display:table-footer-group!important}html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on tr{break-inside:avoid}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.vs-wrap,.pt-wrap,.tblwrap,.tw,.table-wrap,.rp-wrap){overflow:visible!important;max-height:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0 0 3mm!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tiles,.kpis,.stats,.hm-kpis,.pv-kpis){display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:2mm!important;padding:0!important;background:none!important;border:0!important;margin:0 0 4mm!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tile,.kpi,.stat,.pv-k){min-height:0!important;height:auto!important;padding:2mm 2.5mm!important;border:.25mm solid #CFCABD!important;border-radius:2mm!important;background:#fff!important;color:#17221A!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tiles,.kpis,.stats,.hm-kpis) > :first-child{background:#fff!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tile,.kpi,.stat,.pv-k) *{color:#17221A!important;font-size:8pt!important;margin:0!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tile,.kpi,.stat,.pv-k) :is(b,.v,strong){font-size:12pt!important;font-weight:700!important;display:block}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-tile,.kpi,.stat,.pv-k) :is(i,.ic,svg){display:none!important}
+  /* tiles: an id in the selector so no screen layer can keep them tall or their figures small */
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(#main,#v2Body,.dp-panel,#x) :is(.db-tile,.kpi,.stat,.pv-k){min-height:0!important;height:auto!important;gap:1mm!important;justify-content:flex-start!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(#main,#v2Body,.dp-panel,#x) :is(.db-tile,.kpi,.stat,.pv-k) > :is(b,.v){font-size:12pt!important;line-height:1.2!important;font-weight:700!important;margin:.5mm 0 0!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(#main,#v2Body,.dp-panel,#x) :is(.db-tile,.kpi,.stat,.pv-k) :is(.db-tf,.spark,svg){display:none!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(#main,#v2Body,.dp-panel,#x) :is(label.vs-sel,.vs-seg){display:none!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(#main,#v2Body,.dp-panel,#x) :is(.db-tile,.kpi,.stat,.pv-k) > :is(b,.v) *{font-size:inherit!important;font-weight:inherit!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(#main,#v2Body,.dp-panel,#x) :is(.db-tiles,.kpis,.stats,.hm-kpis,.pv-kpis){align-items:start!important;grid-auto-rows:auto!important}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on :is(.db-card,.mf-card,.hm-card,.v2-card,.set-card,.fp-card,.pv-card,.rp-sec){border:.25mm solid #CFCABD!important;border-radius:2mm!important;padding:3mm!important;box-shadow:none!important;background:#fff!important;break-inside:avoid}
+  html body.v2-on.v2-on.v2-on.v2-on.v2-on.v2-on::after{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -6378,7 +6429,10 @@ function printView(){
   head.innerHTML = '<img src="' + logoInk() + '" alt=""><div><b>' + esc(coName()) + '</b><span>' + esc(viewTitle()) + '</span><small>' + esc(t('v2PrintedBy') + ' ' + S.me.name + ' (' + S.me.empNo + ') · ' + nowLine()) + '</small></div>';
   host.insertBefore(head, host.firstChild);
   document.body.classList.toggle('print-drawer', !!dr);
-  var done = function(){ if (head.isConnected) head.remove(); document.body.classList.remove('print-drawer'); window.removeEventListener('afterprint', done); };
+  // a table of more than 10 columns does not fit a portrait A4 line at 7.5pt: it prints on a landscape page instead of being cut off
+  var wide = Array.prototype.some.call(host.querySelectorAll('table'), function(tb){ var r = tb.tHead && tb.tHead.rows[tb.tHead.rows.length - 1] || tb.rows[0]; return tb.offsetParent && r && r.cells.length > 10; }), land = null;
+  if (wide) { land = document.createElement('style'); land.id = 'printLand'; land.textContent = '@media print{@page{size:A4 landscape;margin:12mm 12mm 14mm}}'; document.head.appendChild(land); }
+  var done = function(){ if (head.isConnected) head.remove(); if (land && land.isConnected) land.remove(); document.body.classList.remove('print-drawer'); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   setTimeout(function(){ try { window.print(); } catch (e) {} setTimeout(done, 800); }, 60);
 }
