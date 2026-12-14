@@ -45,7 +45,7 @@ const badDest = all(/: '([a-z]+:[a-z]+)'/g, dest).filter(d => areaIds.indexOf(d.
 ok(badDest.length === 0, 'every SEC_DEST target is a real area and sub-page', badDest);
 
 console.log('Wave 1 screens');
-['flows.js', 'gov.js', 'expenses.js', 'journal.js'].forEach(f => {
+['flows.js', 'gov.js', 'expenses.js', 'journal.js', 'payreport.js'].forEach(f => {
   const src = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
   const used = all(/\bt\('([A-Za-z][A-Za-z0-9_]*)'\)/g, src);
   const miss = used.filter(k => !both(k));

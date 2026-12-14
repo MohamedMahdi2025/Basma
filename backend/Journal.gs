@@ -39,7 +39,7 @@ function glMap_() {
 function canMap_(me) { return !!me && (me.role === 'admin' || canPayroll_(me)); }
 
 /** The journal of a locked run: lines (SAR, two decimals), totals, problems and a fingerprint. Never writes. */
-function journalOf_(run) {
+function journalOf_(run, opts) { // opts.draft: a draft run's payslips too (the run report's preview; never exported)
   var map = glMap_(), acc = map.accounts, ctx = orgCtx_(), lines = {}, problems = [], need = {}, dr = 0, cr = 0;
   var put = function (side, key, analytic, partner, h, dept, labelKey) {
     if (!h) return;
@@ -51,7 +51,7 @@ function journalOf_(run) {
     l.h += h;
     if (side === 'dr') dr += h; else cr += h;
   };
-  readAll_(SHEETS.SLIP).filter(function (s) { return s.runId === run.id && s.status === 'locked'; }).forEach(function (s) {
+  readAll_(SHEETS.SLIP).filter(function (s) { return s.runId === run.id && (s.status === 'locked' || (opts && opts.draft && s.status === 'draft')); }).forEach(function (s) {
     var e = ctx.emps[s.empId] || {}, d = ctx.depts[e.departmentId], an = String(map.analytic[e.departmentId] || (d && d.costCenter) || ''), dn = d ? d.nameAr : (e.department || '');
     var partner = String(e.empNo || '') + ' ' + (e.name || ''), earn = 0, ded = 0;
     lines_(s).forEach(function (l) {
