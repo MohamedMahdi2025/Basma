@@ -2121,6 +2121,7 @@ html body.v2-on .v2-pal-res button[aria-selected="true"]{background:var(--q-tray
 html body.v2-on .v2-pal-res .ic{background:var(--q-tray);color:var(--ink);border:1px solid var(--q-hair)}
 html body.v2-on .v2-pal-back{background:color-mix(in srgb,var(--ink) 38%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 html body.v2-on .toast{border-radius:999px;padding:12px 20px;box-shadow:var(--q-sh-float);background:var(--ink);color:var(--paper)}
+.skip-link{position:fixed;inset-inline-start:16px;top:-64px;z-index:10000;padding:8px 16px;border-radius:999px;background:var(--ink,#14120F);color:var(--paper,#FAF8F3);font-weight:600;text-decoration:none;transition:top .15s}.skip-link:focus{top:16px;outline:2px solid var(--brand);outline-offset:2px}html body.v2-on .toast.toast-undo{display:flex;align-items:center;gap:12px;padding:8px;padding-inline-start:20px}html body.v2-on .toast-undo .btn{background:var(--paper);color:var(--ink);border-color:transparent}
 html body.v2-on .m-sheet .m-panel{border-radius:28px 28px 0 0}
 /* scroll bars: ink, quiet */
 html body.v2-on ::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--ink) 16%,transparent)}
@@ -3507,7 +3508,7 @@ var T = {
     oldPhone:'هاتفي لا يدعم Face ID / البصمة', tapMode:'تسجيل بالنقر', bioMode:'Face ID / بصمة', unlockTap:'دخول', allowDk:'السماح للأجهزة القديمة بالتسجيل بالنقر (بدون بصمة، داخل النطاق فقط)', f_no_biometric:'جهاز بدون بصمة (تسجيل بالنقر)', e_device_key_disabled:'التسجيل بالنقر موقوف، تواصل مع الموارد البشرية', e_no_devicekey:'هذا المتصفح قديم جداً، حدّث المتصفح',
     readyIn:'جاهز لتسجيل الحضور', readyOut:'جاهز لتسجيل الانصراف', moveCloser:'اقترب من المقر لتفعيل الزر', weakGps:'إشارة الموقع ضعيفة، اقترب من نافذة أو انتظر قليلاً',
     firstIn:'الحضور', lastOut:'الانصراف', worked:'ساعات العمل', shift:'الدوام', late:'تأخير', min:'د', h:'س',
-    tsOffline:'لا يوجد اتصال بالإنترنت: لن تُرسل البصمة حتى يعود الاتصال', tsLocOff:'الموقع مغلق لهذا الموقع: افتحه من إعدادات المتصفح', tsLocating:'جارٍ تحديد موقعك…', tsReady:'الموقع جاهز، الدقة ±{a} م', tsWeak:'دقة الموقع ضعيفة (±{a} م): اقترب من نافذة أو انتظر لحظات', rcSaved:'حُفظ في سجلي', rcPlace:'المكان', rcAcc:'دقة الموقع', rcDist:'المسافة عن المركز', rcMethod:'التحقق', rcRef:'المرجع', rfOutside:'أنت خارج حدود النطاق بنحو {d} م (دقة الموقع ±{a} م). اقترب وحاول مجدداً.', rfWeak:'دقة موقعك ±{a} م، والمطلوب ±{m} م أو أفضل. اقترب من نافذة أو اخرج قليلاً ثم أعد المحاولة.', rfNoLoc:'لم يصل أي موقع من الجهاز. تأكد أن الموقع مفعّل لهذا الموقع ثم أعد المحاولة.', rfOffline:'لا يوجد اتصال بالإنترنت. أعد المحاولة عند عودة الاتصال.', rfRetry:'إعادة المحاولة', rfCorrection:'طلب تصحيح الحضور', navAll:'كل الصفحات ({n})', navFewer:'صفحات أقل', doneIn:'تم تسجيل الحضور', doneOut:'تم تسجيل الانصراف', reviewNote:'سُجّل وسيُراجع من الموارد البشرية', close:'تم', closeX:'إغلاق', tkTitle:'مهامي', tkLead:'كل ما ينتظر قرارك أو إجراءك، مرتبا حسب القسم.', tkWaitingN:'بانتظارك: {n}', tkClear:'لا شيء معلق', tkNone:'لا شيء ينتظرك الآن', tkNoneLead:'ستظهر هنا الطلبات والموافقات والمهام التي تحتاج إجراءك.',
+    tsOffline:'لا يوجد اتصال بالإنترنت: لن تُرسل البصمة حتى يعود الاتصال', tsLocOff:'الموقع مغلق لهذا الموقع: افتحه من إعدادات المتصفح', tsLocating:'جارٍ تحديد موقعك…', tsReady:'الموقع جاهز، الدقة ±{a} م', tsWeak:'دقة الموقع ضعيفة (±{a} م): اقترب من نافذة أو انتظر لحظات', rcSaved:'حُفظ في سجلي', rcPlace:'المكان', rcAcc:'دقة الموقع', rcDist:'المسافة عن المركز', rcMethod:'التحقق', rcRef:'المرجع', rfOutside:'أنت خارج حدود النطاق بنحو {d} م (دقة الموقع ±{a} م). اقترب وحاول مجدداً.', rfWeak:'دقة موقعك ±{a} م، والمطلوب ±{m} م أو أفضل. اقترب من نافذة أو اخرج قليلاً ثم أعد المحاولة.', rfNoLoc:'لم يصل أي موقع من الجهاز. تأكد أن الموقع مفعّل لهذا الموقع ثم أعد المحاولة.', rfOffline:'لا يوجد اتصال بالإنترنت. أعد المحاولة عند عودة الاتصال.', rfRetry:'إعادة المحاولة', rfCorrection:'طلب تصحيح الحضور', rfPreWhy:'رُفضت البصمة', undo:'تراجع', rfPreEdge:'{d} م خارج حد الموقع', navAll:'كل الصفحات ({n})', navFewer:'صفحات أقل', doneIn:'تم تسجيل الحضور', doneOut:'تم تسجيل الانصراف', reviewNote:'سُجّل وسيُراجع من الموارد البشرية', close:'تم', closeX:'إغلاق', tkTitle:'مهامي', tkLead:'كل ما ينتظر قرارك أو إجراءك، مرتبا حسب القسم.', tkWaitingN:'بانتظارك: {n}', tkClear:'لا شيء معلق', tkNone:'لا شيء ينتظرك الآن', tkNoneLead:'ستظهر هنا الطلبات والموافقات والمهام التي تحتاج إجراءك.',
     tk_requests:'طلبات تنتظر قرارك', tk_salaries:'رواتب تنتظر اعتمادك', tk_payroll:'مسيرات رواتب تنتظر اعتمادك', tk_reports:'تقارير صادرة تنتظر مراجعتك', tk_recon:'فروقات أجور (التأمينات أو قوى) تنتظر إغلاقك',
     tk_wps:'رفع ملف حماية الأجور ينتظر تأكيدك', tk_onboarding:'مهام انضمام مستحقة خلال أسبوع', tk_policies:'سياسات تحتاج إقرارك', tk_survey:'استبيان ينتظر مشاركتك', tk_plans:'خطة تطوير تنتظر اطلاعك', tk_delegated:'مفوض بالموافقات نيابة عن', tk_disc_respond:'مخالفة تنتظر ردك', tk_disc_decide:'قضايا تأديبية تنتظر القرار', tk_disc_objection:'تظلمات تنتظر البت', tk_injury:'إصابات عمل تنتظر المتابعة', tk_asset_ack:'عهد تنتظر إقرارك باستلامها', tk_asset_charge:'خصومات عهد تنتظر اعتمادك', tk_clearance:'مهام إخلاء طرف لك', tk_escalated:'بنود مصعدة إليك للعلم', tk_leavecycle:'مهام دورات إجازة لفريقك', tk_leavecycle_me:'مهام في إجازتك أو إجازة زميل تغطيه', tk_expense_approve:'مطالبات مصروفات تنتظر قرارك', tk_expense_pay:'مطالبات معتمدة تنتظر تسجيل الصرف', tk_gov_visa_issue:'تأشيرات معتمدة تنتظر التسجيل', tk_gov_visa_return:'لم يعودوا بعد انتهاء التأشيرة', tk_iqama_renewal:'إقامات تنتهي خلال 30 يوما', tk_ticket_due:'تذاكر سنوية مستحقة', tk_gov_fee_verify:'رسوم حكومية تنتظر التحقق', tk_ticket_approve:'تكاليف تذاكر تنتظر اعتمادك', tk_journal_import:'قيد رواتب ينتظر الاستيراد في أودو', tk_journal_confirm:'قيد رواتب ينتظر تأكيدك', tk_recruit_req_approve:'طلبات توظيف تنتظر قرارك', tk_recruit_offer_approve:'عروض وظيفية تنتظر اعتمادك', tk_recruit_feedback:'مقابلات تنتظر تقييمك', tk_recruit_hire:'عروض مقبولة تنتظر التعيين', tk_recruit_purge:'بيانات مرشحين حان موعد محوها', tk_loan_approve:'طلبات قروض تنتظر قرارك', tk_loan_disburse:'قروض معتمدة تنتظر تسجيل الصرف', tk_loan_settle_verify:'سدادات مبكرة تنتظر التحقق', tk_training_request:'طلبات تدريب تنتظر قرارك', tk_training_mark:'دورات انتهت تنتظر تسجيل النتائج', tk_insurance_move:'حركات تأمين طبي تنتظر الإجراء', tk_insurance_request:'طلبات إضافة مرافقين للتأمين', tk_announcement_ack:'إعلانات تنتظر إقرارك', tk_hd_unassigned:'طلبات دعم بلا مسؤول', tk_hd_assigned:'طلبات دعم مسندة إليك', tk_hd_reply:'طلب دعم ينتظر ردك', tk_exit_survey:'مقابلة الخروج تنتظر إجابتك', tk_settlement_approve:'مخالصات نهائية تنتظر اعتمادك', tk_settlement_pay:'مخالصات معتمدة تنتظر تسجيل الصرف', tk_comp_review:'مراجعة الرواتب: نسب زيادة تنتظر اقتراحك', tk_timesheet:'كشوف دوام الشهر الماضي تنتظر اعتمادك',
     punchFailed:'لم يتم التسجيل', todayTitle:'اليوم',
@@ -3568,7 +3569,7 @@ var T = {
     oldPhone:'My phone has no Face ID / fingerprint', tapMode:'Tap check-in', bioMode:'Face ID / fingerprint', unlockTap:'Sign in', allowDk:'Let older phones check in with a tap (no biometric, inside the zone only)', f_no_biometric:'No biometric (tap check-in)', e_device_key_disabled:'Tap check-in is switched off. Contact HR.', e_no_devicekey:'This browser is too old. Update it.',
     readyIn:'Ready to check in', readyOut:'Ready to check out', moveCloser:'Move closer to HQ to enable the button', weakGps:'Weak location signal. Move near a window or wait a moment',
     firstIn:'In', lastOut:'Out', worked:'Worked', shift:'Shift', late:'Late', min:'m', h:'h',
-    tsOffline:'No internet: the punch will not be sent until you are back online', tsLocOff:'Location is blocked for this site: allow it in the browser settings', tsLocating:'Finding your location…', tsReady:'Location ready, accurate to ±{a} m', tsWeak:'Location is weak (±{a} m): move near a window or wait a moment', rcSaved:'Saved in My attendance', rcPlace:'Place', rcAcc:'Location accuracy', rcDist:'Distance from centre', rcMethod:'Verified by', rcRef:'Reference', rfOutside:'You are about {d} m outside the zone edge (location accurate to ±{a} m). Move closer and try again.', rfWeak:'Your location is accurate to ±{a} m; ±{m} m or better is needed. Move near a window or step outside, then try again.', rfNoLoc:'No location reached us from this device. Check that location is allowed for this site, then try again.', rfOffline:'No internet connection. Try again once you are back online.', rfRetry:'Try again', rfCorrection:'Request an attendance correction', navAll:'All pages ({n})', navFewer:'Fewer pages', doneIn:'Checked in', doneOut:'Checked out', reviewNote:'Recorded, HR will review it', close:'Done', closeX:'Close', tkTitle:'My tasks', tkLead:'Everything waiting for your decision or action, by area.', tkWaitingN:'Waiting for you: {n}', tkClear:'All clear', tkNone:'Nothing is waiting for you', tkNoneLead:'Requests, approvals and tasks that need your action appear here.',
+    tsOffline:'No internet: the punch will not be sent until you are back online', tsLocOff:'Location is blocked for this site: allow it in the browser settings', tsLocating:'Finding your location…', tsReady:'Location ready, accurate to ±{a} m', tsWeak:'Location is weak (±{a} m): move near a window or wait a moment', rcSaved:'Saved in My attendance', rcPlace:'Place', rcAcc:'Location accuracy', rcDist:'Distance from centre', rcMethod:'Verified by', rcRef:'Reference', rfOutside:'You are about {d} m outside the zone edge (location accurate to ±{a} m). Move closer and try again.', rfWeak:'Your location is accurate to ±{a} m; ±{m} m or better is needed. Move near a window or step outside, then try again.', rfNoLoc:'No location reached us from this device. Check that location is allowed for this site, then try again.', rfOffline:'No internet connection. Try again once you are back online.', rfRetry:'Try again', rfCorrection:'Request an attendance correction', rfPreWhy:'Punch refused', undo:'Undo', rfPreEdge:'{d} m past the zone edge', navAll:'All pages ({n})', navFewer:'Fewer pages', doneIn:'Checked in', doneOut:'Checked out', reviewNote:'Recorded, HR will review it', close:'Done', closeX:'Close', tkTitle:'My tasks', tkLead:'Everything waiting for your decision or action, by area.', tkWaitingN:'Waiting for you: {n}', tkClear:'All clear', tkNone:'Nothing is waiting for you', tkNoneLead:'Requests, approvals and tasks that need your action appear here.',
     tk_requests:'Requests waiting for your decision', tk_salaries:'Salaries waiting for your approval', tk_payroll:'Payroll runs waiting for your approval', tk_reports:'Exported reports waiting for your review', tk_recon:'Wage mismatches (GOSI or Qiwa) waiting for you',
     tk_wps:'WPS upload waiting for your confirmation', tk_onboarding:'Onboarding tasks due within a week', tk_policies:'Policies to acknowledge', tk_survey:'A survey waiting for you', tk_plans:'A development plan to read', tk_delegated:'Approving on behalf of', tk_disc_respond:'A violation waiting for your reply', tk_disc_decide:'Disciplinary cases waiting for a decision', tk_disc_objection:'Objections waiting for a ruling', tk_injury:'Work injuries to follow up', tk_asset_ack:'Assets to confirm you received', tk_asset_charge:'Asset charges waiting for your approval', tk_clearance:'Clearance tasks for you', tk_escalated:'Items escalated to you for information', tk_leavecycle:'Leave-cycle tasks for your team', tk_leavecycle_me:'Tasks in your leave or a colleague\'s you cover', tk_expense_approve:'Expense claims waiting for your decision', tk_expense_pay:'Approved claims waiting for payment', tk_gov_visa_issue:'Approved visas to record', tk_gov_visa_return:'Not back after the visa expired', tk_iqama_renewal:'Iqamas expiring within 30 days', tk_ticket_due:'Annual tickets due', tk_gov_fee_verify:'Government fees to verify', tk_ticket_approve:'Ticket costs waiting for your approval', tk_journal_import:'Payroll journal waiting for the Odoo import', tk_journal_confirm:'Payroll journal waiting for your confirmation', tk_recruit_req_approve:'Hiring requests waiting for your decision', tk_recruit_offer_approve:'Job offers waiting for your approval', tk_recruit_feedback:'Interviews waiting for your score', tk_recruit_hire:'Accepted offers waiting to be hired', tk_recruit_purge:'Candidate data due for erasure', tk_loan_approve:'Loan requests waiting for your decision', tk_loan_disburse:'Approved loans waiting for the payout', tk_loan_settle_verify:'Early repayments waiting for verification', tk_training_request:'Training requests waiting for your decision', tk_training_mark:'Finished sessions waiting for results', tk_insurance_move:'Medical insurance changes to process', tk_insurance_request:'Requests to add dependants to insurance', tk_announcement_ack:'Announcements to acknowledge', tk_hd_unassigned:'Help desk tickets with nobody assigned', tk_hd_assigned:'Help desk tickets assigned to you', tk_hd_reply:'A help desk ticket waiting for your reply', tk_exit_survey:'Your exit interview is waiting', tk_settlement_approve:'Final settlements waiting for your approval', tk_settlement_pay:'Approved settlements waiting for payout', tk_comp_review:'Pay review: increases waiting for your proposal', tk_timesheet:'Last month\'s timesheets waiting for your approval',
     punchFailed:'Not recorded', todayTitle:'Today',
@@ -3675,6 +3676,18 @@ function fmtTime(iso){ if (!iso) return '--:--'; return new Date(iso).toLocaleTi
 function fmtDur(min){ min = Math.max(0, Math.round(min || 0)); var h = Math.floor(min / 60), m = min % 60; if (!h) return m + ' ' + t('min'); return h + ' ' + t('h') + ' ' + m + ' ' + t('min'); }
 function fmtDist(m){ if (m == null) return '--'; return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + '<small>' + t('km') + '</small>' : Math.round(m) + '<small>' + t('m') + '</small>'; }
 function toast(msg){ var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role','status'); d.textContent = msg; document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 2600); }
+/** A reversible act waits `secs` seconds with an Undo button before it is sent (gap review 2026-12-06, redesign §5.4.5).
+ * commit() runs once: when the time is up, or at once if the page is being left; undo() runs instead when Undo is pressed. */
+function undoToast(msg, secs, commit, undo){
+  var d = document.createElement('div'), left = secs || 10, done = false, iv;
+  d.className = 'toast toast-undo'; d.setAttribute('role', 'status');
+  var paint = function(){ d.innerHTML = '<span>' + esc(msg) + ' <b class="num">' + left + '</b></span><button type="button" class="btn btn-line btn-sm">' + t('undo') + '</button>'; d.querySelector('button').onclick = cancel; };
+  var finish = function(go){ if (done) return; done = true; clearInterval(iv); window.removeEventListener('pagehide', leave); d.remove(); if (go) commit(); else if (undo) undo(); };
+  var cancel = function(){ finish(false); }, leave = function(){ finish(true); };
+  paint(); document.body.appendChild(d); window.addEventListener('pagehide', leave);
+  iv = setInterval(function(){ left--; if (left <= 0) finish(true); else d.querySelector('b').textContent = left; }, 1000);
+  return { undo: cancel, now: leave };
+}
 /** "3 موظفين", "12 موظفا", "موظفان": forms[lang] = [one, two, 3-10, 11+, hundreds] in Arabic, [one, many] in English. */
 var PLURALS = {
   people: { ar: ['موظف واحد', 'موظفان', 'موظفين', 'موظفا', 'موظف'], en: ['person', 'people'] },
@@ -5130,6 +5143,7 @@ function areaFromHash(){
   S.sub = S.sub || {};
   if (h[0] === 'history') S.sub.time = 'history'; else if (h[0] === 'admin') S.sub.time = 'board'; else if (h[1]) S.sub[a] = h[1];
   S.subArg = h[2] ? decodeURIComponent(h[2]) : '';
+  S.deepHash = location.hash; // modules that keep their own record in the address (payroll run) read it once they load
   return areaOf(a) ? a : 'home';
 }
 /** PIN as the default sign-in (2026-10-19): someone signed in with a password or an older Face ID device is offered, once a
@@ -5416,8 +5430,8 @@ Object.assign(T.ar, {
   coNameAr:'اسم الشركة بالعربية', coNameEn:'اسم الشركة بالإنجليزية', coShortAr:'الاسم المختصر بالعربية', coShortEn:'الاسم المختصر بالإنجليزية',
   coUnn:'الرقم الوطني الموحد للمنشأة (10 أرقام يبدأ بـ 7)', coCr:'رقم السجل التجاري (10 أرقام)', coVat:'الرقم الضريبي (15 رقما)', coAddrAr:'العنوان بالعربية', coAddrEn:'العنوان بالإنجليزية',
   v2Theme:'المظهر', thLight:'فاتح', thDark:'داكن', thSystem:'حسب الجهاز',
-  v2Print:'طباعة', v2Excel:'تصدير إلى Excel', v2NoTable:'لا توجد جداول أو قوائم في هذه الصفحة لتصديرها.', v2PrintedBy:'طبعه', v2PrintedAt:'التاريخ',
-  v2Sheets:'عدد الأوراق', v2Exported:'نزل ملف Excel', v2XlNote:'كل جدول في الصفحة في ورقة مستقلة. الإجماليات تتبع المرشحات المطبقة في Excel.',
+  v2Print:'طباعة', v2Excel:'نسخة من هذه الشاشة (Excel)', v2XlCopy:'نسخة من الشاشة، ليست تقريرًا رسميًا. التقرير الموثق بالبصمة من مركز التقارير.', v2NoTable:'لا توجد جداول أو قوائم في هذه الصفحة لتصديرها.', v2PrintedBy:'طبعه', v2PrintedAt:'التاريخ',
+  v2Sheets:'عدد الأوراق', skipMain:'انتقل إلى المحتوى', v2XlKind:'نوع الملف', v2Exported:'نزل ملف Excel', v2XlNote:'كل جدول في الصفحة في ورقة مستقلة. الإجماليات تتبع المرشحات المطبقة في Excel.',
   e_rate_limited:'طلبات كثيرة في وقت قصير، حاول بعد قليل.', e_bad_setting:'قيمة غير صحيحة في الإعداد: {key}.', e_cannot_change_own_roles:'لا يمكنك منح صلاحياتك الإضافية أو سحبها بنفسك؛ يغيّرها مسؤول نظام آخر.',
   e_gender_required:'سجّل جنس الموظف في ملفه أولا، فهذه الإجازة مرتبطة بالجنس.', e_cycle_closed:'دورة التقييم مغلقة ولا يمكن تغيير مرحلتها.',
   e_ref_exhausted:'تعذر إصدار رقم مرجعي جديد. أبلغ مسؤول النظام.', e_already_setup:'النظام مهيأ مسبقا؛ ادخل بحسابك.', e_bad_request:'طلب غير صحيح. حدّث الصفحة وأعد المحاولة.',
@@ -5469,8 +5483,8 @@ Object.assign(T.en, {
   coNameAr:'Company name in Arabic', coNameEn:'Company name in English', coShortAr:'Short name in Arabic', coShortEn:'Short name in English',
   coUnn:'Unified national number (10 digits, starts with 7)', coCr:'Commercial registration (10 digits)', coVat:'VAT number (15 digits)', coAddrAr:'Address in Arabic', coAddrEn:'Address in English',
   v2Theme:'Appearance', thLight:'Light', thDark:'Dark', thSystem:'Device',
-  v2Print:'Print', v2Excel:'Export to Excel', v2NoTable:'This page has no table or list to export.', v2PrintedBy:'Printed by', v2PrintedAt:'Date',
-  v2Sheets:'Sheets', v2Exported:'Excel file downloaded', v2XlNote:'Each table on the page is its own sheet. Totals follow the filters you apply in Excel.',
+  v2Print:'Print', v2Excel:'Copy of this screen (Excel)', v2XlCopy:'Copy of this screen, not an official report. Fingerprinted reports come from the reports centre.', v2NoTable:'This page has no table or list to export.', v2PrintedBy:'Printed by', v2PrintedAt:'Date',
+  v2Sheets:'Sheets', skipMain:'Skip to content', v2XlKind:'File type', v2Exported:'Excel file downloaded', v2XlNote:'Each table on the page is its own sheet. Totals follow the filters you apply in Excel.',
   e_rate_limited:'Too many requests in a short time, try again shortly.', e_bad_setting:'Invalid value for the setting: {key}.', e_cannot_change_own_roles:'You cannot grant or remove your own extra roles; another administrator must do it.',
   e_gender_required:"Record the employee's gender in their file first; this leave depends on it.", e_cycle_closed:'This review cycle is closed; its stage cannot change.',
   e_ref_exhausted:'Could not issue a new reference number. Tell the administrator.', e_already_setup:'The system is already set up; sign in instead.', e_bad_request:'Invalid request. Refresh the page and try again.',
@@ -5803,7 +5817,7 @@ function renderShell(){
     draftSave();
   }
   if (!S.fileRoles) S.fileRoles = hrAccessFromStore();
-  root('<div class="app v2">' +
+  root('<a class="skip-link" href="#main" data-skip>' + t('skipMain') + '</a><div class="app v2">' +
     '<aside class="v2-side" id="v2Side" aria-label="' + t('v2Menu') + '"><div class="v2-brand">' + sideMarkHtml() + '<div><b>' + t('company') + '</b><small>' + t('v2System') + '</small></div></div>' +
       '<nav class="v2-nav" id="v2Nav" aria-label="' + t('v2Menu') + '"></nav><div class="v2-foot"><nav class="v2-nav" id="v2Foot"></nav><p class="v2-ver num">v' + BUILD + '</p></div></aside>' +
     '<div class="v2-main"><header class="v2-top">' +
@@ -5816,10 +5830,11 @@ function renderShell(){
       '<button class="v2-ib tk-bell" type="button" id="tkBell" aria-label="' + t('tkTitle') + '">' + ph('bell') + '<span class="tk-n hidden" id="tkN"></span></button>' +
       '<button class="v2-ib v2-lang" type="button" id="v2Lang" aria-label="language">' + t('langBtn') + '</button>' +
       '<button class="v2-av" type="button" id="v2Av" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(S.me.name) + '">' + esc(initials(S.me.name)) + '</button>' +
-    '</header><main id="main"></main></div><nav class="v2-bottom" id="v2Bottom" aria-label="' + t('v2Menu') + '"></nav></div>');
+    '</header><main id="main" tabindex="-1"></main></div><nav class="v2-bottom" id="v2Bottom" aria-label="' + t('v2Menu') + '"></nav></div>');
   $('#tkBell').onclick = function(){ if (S.nav2) goArea('inbox', 'waiting'); else openTasks(); };
   $('#v2Print').onclick = printView;
   $('#v2Xl').onclick = exportView;
+  var sk = $('[data-skip]'); if (sk) sk.onclick = function(e){ e.preventDefault(); var m = $('#main'); if (m) { m.focus(); m.scrollIntoView(); } }; // skip link: focus the page, keep the address
   $('#v2Find').onclick = openPalette;
   $('#v2Lang').onclick = toggleLang;
   $('#v2Av').onclick = function(e){ e.stopPropagation(); if ($('.v2-menu')) closeMenus(); else openAvMenu(); };
@@ -6464,8 +6479,8 @@ function exportView(){
     var sheets = XL.sheetsFrom(root, en, title);
     if (!sheets.length) { toast(t('v2NoTable')); return; }
     return XL.download({ fileName: title + ' ' + riyadhToday(), title: title, lang: en ? 'en' : 'ar', company: coName(), when: nowLine(), by: S.me.name, logo: logoInk(),
-      meta: [[t('v2PrintedBy'), S.me.name + ' (' + S.me.empNo + ')'], [t('v2PrintedAt'), nowLine()], [t('v2Sheets'), sheets.length]], sheets: sheets,
-      footnote: t('v2XlNote') }).then(function(){ toast(t('v2Exported')); });
+      meta: [[t('v2PrintedBy'), S.me.name + ' (' + S.me.empNo + ')'], [t('v2PrintedAt'), nowLine()], [t('v2Sheets'), sheets.length], [t('v2XlKind'), t('v2XlCopy')]], sheets: sheets,
+      footnote: t('v2XlCopy') + ' ' + t('v2XlNote') }).then(function(){ toast(t('v2Exported')); });
   }).catch(function(){ toast(t('e_network')); });
 }
 
@@ -7000,8 +7015,17 @@ function showStamp(ok, type, punch, err, res){
   d.setAttribute('aria-modal', 'true'); d.querySelector('.rc-close').focus();
   d.addEventListener('keydown', function(e){ if (e.key === 'Escape') d.remove(); });
   d.querySelector('.rc-close').onclick = function(){ d.remove(); };
-  var fix = d.querySelector('.rc-fix'); if (fix) fix.onclick = function(){ d.remove(); goArea('requests', 'new', 'correction'); };
+  // the correction form opens filled in with what the phone saw (gap review 2026-12-06, redesign §5.4.2): date, time, type and the reading
+  var fix = d.querySelector('.rc-fix'); if (fix) fix.onclick = function(){ d.remove(); window.REQ_PREFILL = rfPrefill(type, err, res, radius); goArea('requests', 'new', 'correction'); };
   d.onclick = function(e){ if (e.target === d) d.remove(); };
+}
+
+/** What a refused punch hands to the correction form: Riyadh date and time now, in/out, and a reason that quotes the reading. */
+function rfPrefill(type, err, res, radius){
+  var now = new Date(Date.now() + 180 * 60000).toISOString(), r = res || {}, bits = [t('rfPreWhy') + ': ' + errText(err)];
+  if (r.distance != null) bits.push(t('rcDist') + ' ' + Math.round(r.distance) + ' ' + t('m') + (radius != null ? ' (' + t('rfPreEdge').replace('{d}', Math.max(0, Math.round(r.distance - radius))) + ')' : ''));
+  if (r.accuracy != null) bits.push(t('rcAcc') + ' ±' + Math.round(r.accuracy) + ' ' + t('m'));
+  return { type: 'correction', date: now.slice(0, 10), time: now.slice(11, 16), punchType: type === 'out' ? 'out' : 'in', reason: bits.join(' · ').slice(0, 300) };
 }
 
 // ---------------- history ----------------

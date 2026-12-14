@@ -1915,9 +1915,14 @@ function prepBuild_(run, me) {
   vRows.sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
   var vNotes = varNotesOf_(run, slips, emps); vRows.forEach(function (r) { r.note = vNotes[r.empId] || null; });
   var unexplained = vRows.filter(function (r) { return !r.note || r.note.stale || r.note.status === 'query'; }).length;
+  var flags = prepFlags_(run, slips, emps, adjs, pRows, pv, who, first);
   steps.review = { rows: vRows, totals: { headcount: t.headcount, gross: t.gross, deductions: t.deductions, net: t.net }, prevTotals: prev.totals,
     joiners: hRows.length, leavers: lRows.filter(function (r) { return !r.inRun; }).length, errors: errors, noPackage: noPkg, unexplained: unexplained, warnings: warns, pct: VAR_PCT_, min: VAR_MIN_,
-    sig: prepSig_([t.headcount, t.gross, t.deductions, t.net, slips.map(function (s) { return [s.empId, s.net]; })]) };
+    flags: flags,
+    // open Qiwa / GOSI wage mismatches for the month, shown here before approval fails on recon_open (redesign §5.4.6)
+    recon: prepRecon_(run.month),
+    // the flags join the fingerprint only when there are some, so a review confirmed before the checks existed stays confirmed
+    sig: prepSig_([t.headcount, t.gross, t.deductions, t.net, slips.map(function (s) { return [s.empId, s.net]; })].concat(flags.length ? [flags.map(function (f) { return [f.code, f.empId, f.detail]; })] : [])) };
 
   // states: done (confirmed, unchanged), open (the first not done; 'stale' when its confirmation no longer matches), locked
   var st = prepState_(run), ok = true, open = '';
@@ -1932,6 +1937,49 @@ function prepBuild_(run, me) {
   });
   return { steps: PREP_STEPS_.map(function (k) { return steps[k]; }), open: open, complete: ok, pendingAdjustments: pending, prev: { month: prev.month, has: prev.has },
     support: st.support || {} };
+}
+
+/** Integrity checks for step 8 (gap review 2026-12-06; variance study P2 fraud flags and prep-wizard study GOSI/WPS items). Each flag
+ * names one person and one code; none blocks on its own, but step 8 then needs a written note. Built only from data already
+ * in the books (no IBAN history exists, so a shared IBAN is the ghost-employee check). IBANs leave the server as the last 4 only. */
+function prepRecon_(month) {
+  var demo = demoKeySet_(SHEETS.RECON);
+  return readAll_(SHEETS.RECON).filter(function (x) { return x.month === month && x.status === 'open' && !demo['id:' + x.id]; })
+    .map(function (x) { return { ref: x.ref, source: x.source, count: parseJson_(x.mismatchesJson, []).length }; });
+}
+var PREP_OT_MONTH_ = 60; // Art. 106 implementing rules: 720 overtime hours a year, so more than 60 in a month is worth a look
+function prepFlags_(run, slips, emps, adjs, pRows, pv, who, first) {
+  var out = [], add = function (code, id, detail) { out.push(Object.assign(who(id), { code: code, detail: String(detail == null ? '' : detail) })); };
+  var priv = {}; readAll_(SHEETS.PRIV).forEach(function (p) { priv[p.empId] = p; });
+  var byIban = {};
+  slips.forEach(function (s) {
+    var p = priv[s.empId] || {}, iban = String(p.iban || '').replace(/\s+/g, '').toUpperCase(), e = emps[s.empId] || {}, i = s.info || {};
+    if (!(Number(s.net) > 0)) return; // nothing is paid: nothing to check
+    if (!iban || !validIban_(iban)) add('no_iban', s.empId, iban ? iban.slice(-4) : '');
+    else (byIban[iban] = byIban[iban] || []).push(s.empId);
+    if (!String(p.nationalId || '').trim()) add('no_id', s.empId, '');
+    var lwd = String(e.lastWorkingDay || '').slice(0, 10);
+    if (lwd && lwd < first && Number(s.paidDays) > 0) add('paid_after_exit', s.empId, lwd);
+    if (Number(s.paidDays) > 30) add('days_over', s.empId, s.paidDays);
+    var ot = Number(i.overtimeHours) || 0; if (ot > PREP_OT_MONTH_) add('high_overtime', s.empId, ot);
+  });
+  Object.keys(byIban).forEach(function (k) { var ids = byIban[k]; if (ids.length > 1) ids.forEach(function (id) { add('shared_iban', id, k.slice(-4) + ' x' + ids.length); }); });
+  // paid in another run of the same month (another pay group, or a second run): one person, one salary a month
+  var others = {}; readAll_(SHEETS.RUN).forEach(function (r) { if (r.id !== run.id && r.month === run.month && r.status !== 'cancelled' && runScope_(r) === runScope_(run)) others[r.id] = r.ref || r.id; });
+  var seenTwice = {};
+  readAll_(SHEETS.SLIP).forEach(function (s) {
+    if (!others[s.runId] || s.status === 'void' || seenTwice[s.empId] || !slips.some(function (x) { return x.empId === s.empId; })) return;
+    seenTwice[s.empId] = 1; add('paid_twice', s.empId, others[s.runId]);
+  });
+  // the same adjustment typed twice: same person, same code, same amount in the month
+  var adjSeen = {};
+  adjs.forEach(function (a) { if (a.status === 'deleted') return; var k = a.empId + '|' + a.code + '|' + Number(a.amount);
+    if (adjSeen[k] === 1) add('dup_adjustment', a.empId, a.code + ' ' + Number(a.amount)); adjSeen[k] = (adjSeen[k] || 0) + 1; });
+  // a new basic + housing changes the GOSI wage: it must be updated with GOSI before the Mudad/WPS file, or the wage check fails
+  pRows.forEach(function (r) { var p = pv(r.empId); if (!p || !(p.days >= 30)) return;
+    var was = (p.lines['e:basic'] || 0) + (p.lines['e:housing'] || 0), now = r.basic + r.housing;
+    if (now > 0 && Math.abs(now - was) > 1) add('gosi_update', r.empId, r2_(was) + ' > ' + r2_(now)); });
+  return out.sort(function (a, b) { return a.code < b.code ? -1 : a.code > b.code ? 1 : String(a.name).localeCompare(String(b.name)); });
 }
 
 function api_payrollPrep(req, me) {
@@ -1971,6 +2019,7 @@ function api_payrollPrepConfirm(req, me) {
     }
     if (k === 'review' && x.errors.length) fail_('prep_errors');
     if (k === 'review' && x.unexplained) fail_('variance_unexplained'); // every mover explained in writing first (2026-11-25)
+    if (k === 'review' && x.flags.length && !str_(req.note, 300)) fail_('flags_need_note'); // integrity checks (2026-12-06): someone says in writing they looked
     st.steps[k] = { by: me.id, at: now, sig: x.sig, count: x.rows.length, note: str_(req.note, 300) };
     run.prepJson = JSON.stringify(st); run.updatedAt = now;
     update_(SHEETS.RUN, run);
